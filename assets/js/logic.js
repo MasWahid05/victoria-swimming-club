@@ -71,8 +71,23 @@ export const DEFAULT_SETTINGS = {
   invoice: { to: '', bank: '', number: '', holder: '', fee: 150000 }
 };
 
-export const DEFAULT_PLANS = [
-  { name: 'Starter', desc: 'Untuk sekolah renang kecil', price: 99000, period: '/bulan', popular: false, features: ['Hingga 50 siswa', '1 pelatih', 'Manajemen siswa', 'Jadwal & absensi', 'Laporan harian WhatsApp'] },
-  { name: 'Pro', desc: 'Paling populer', price: 199000, period: '/bulan', popular: true, features: ['Hingga 200 siswa', '5 pelatih', 'Semua fitur Starter', 'Penilaian skill & level', 'Laporan keuangan', 'Invoice PDF', 'Laporan mingguan'] },
-  { name: 'Enterprise', desc: 'Untuk multi-cabang', price: 399000, period: '/bulan', popular: false, features: ['Siswa tak terbatas', 'Pelatih tak terbatas', 'Semua fitur Pro', 'Multi-cabang', 'Custom branding', 'Prioritas support'] }
-];
+// Isi bawaan halaman depan (profil klub) — diubah dari Pengaturan → Halaman Depan
+export const DEFAULT_PROGRAM_DESC = {
+  Regular: 'Kelas kelompok kecil dengan siswa selevel. Cocok untuk anak yang baru mulai maupun yang ingin meningkatkan gaya.',
+  Private: 'Latihan 1–3 siswa dengan pendampingan intens dan jadwal lebih fleksibel. Progres lebih cepat.',
+  Khusus: 'Program khusus: persiapan lomba, terapi/kebutuhan khusus, atau kelas dewasa. Hubungi kami untuk detailnya.'
+};
+export const DEFAULT_PROFILE = {
+  name: 'Victoria Swimming Club',
+  tagline: 'Belajar renang yang aman, menyenangkan, dan terukur — dari takut air sampai siap lomba, dengan kurikulum 7 level dan laporan perkembangan di setiap sesi.',
+  address: 'Victoria Square',
+  wa: '', instagram: '', mapsUrl: '', mapsEmbed: '', logo: '', color: '',
+  programs: ['Regular', 'Private', 'Khusus'].map(n => ({ name: n, desc: DEFAULT_PROGRAM_DESC[n], price: 0 })),
+  schedule: [
+    { day: 2, start: '15:00', end: '16:00', name: 'Regular N3', category: 'Regular', level: 'Level 1 — Adaptasi Air', capacity: 8, filled: 3 },
+    { day: 2, start: '16:00', end: '17:00', name: 'Regular N2', category: 'Regular', level: 'Level 1 — Adaptasi Air', capacity: 8, filled: 3 },
+    { day: 6, start: '07:30', end: '08:30', name: 'Private N1', category: 'Private', level: 'Level 1 — Adaptasi Air', capacity: 3, filled: 2 },
+    { day: 0, start: '16:00', end: '17:00', name: 'Regular N1', category: 'Regular', level: 'Level 1 — Adaptasi Air', capacity: 8, filled: 5 }
+  ],
+  levels: [['Level 1 — Adaptasi Air', 'Water Safety Badge'], ['Level 2 — Kepercayaan Air', 'Water Confidence Badge'], ['Level 3 — Gaya Dasar', 'Basic Stroke Badge'], ['Level 4 — Pengembangan Gaya', 'Stroke Master Badge'], ['Level 5 — Teknik Lanjutan', 'Advanced Technique Badge'], ['Level 6 — Pra-Kompetisi', 'Pre-Competition Badge'], ['Level 7 — Kompetisi', 'Competition Champion Badge']].map(([name, badge]) => ({ name, badge }))
+};

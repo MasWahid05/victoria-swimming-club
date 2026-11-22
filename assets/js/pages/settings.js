@@ -1,6 +1,6 @@
-import { S, DEMO, get, set, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js';
+import { S, DEMO, get, set, list, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js';
 import { $, $$, esc, ic, paint, toast, busy, pageHead, fd, compressImage, rp, confirmDlg, uid } from '../ui.js';
-import { fillTpl, DEFAULT_PLANS } from '../logic.js';
+import { fillTpl, byOrder, DEFAULT_PROFILE, DEFAULT_PROGRAM_DESC } from '../logic.js';
 
 const TABS = [
   { k: 'profil', l: 'Profil Saya', d: 'Informasi akun & template pesan', i: 'user', all: true },
@@ -8,7 +8,7 @@ const TABS = [
   { k: 'ttd', l: 'Tanda Tangan', d: 'Pelatih & management', i: 'pen-line', staff: true },
   { k: 'pengguna', l: 'Pengguna', d: 'Kelola tim & undangan', i: 'users' },
   { k: 'kategori', l: 'Kategori Kelas', d: 'Tipe/kategori kelas', i: 'tags' },
-  { k: 'promo', l: 'Promosi & Iklan', d: 'Tarif, pembayaran, & harga paket', i: 'badge-percent' }
+  { k: 'promo', l: 'Tarif & Halaman Depan', d: 'Tarif, rekening, & profil klub', i: 'globe' }
 ];
 
 export default async function (root) {
@@ -113,25 +113,48 @@ async function kategori(box) {
 async function promo(box) {
   const st = S.settings; const cats = st.categories || []; const tf = st.tariffs || {}; const bank = st.bank || {};
   const pub = (await get('public', 'landing').catch(() => null)) || {};
-  const plans = JSON.parse(JSON.stringify(pub.plans || DEFAULT_PLANS));
-  box.innerHTML = `<form id="tf" class="card form"><h2>Tarif & Pembayaran Akademi</h2><p class="muted small">Tarif bulanan per kategori dipakai otomatis saat mencatat pembayaran & pengingat WA.</p>
+  const pf = { ...DEFAULT_PROFILE, ...(pub.profile || {}) };
+  const desc = c => ((pf.programs || []).find(x => x.name === c) || {}).desc || DEFAULT_PROGRAM_DESC[c] || '';
+  const showPrice = c => { const x = (pf.programs || []).find(y => y.name === c); return x ? !!x.price : false; };
+  box.innerHTML = `<form id="tf" class="card form"><h2>Tarif & Pembayaran</h2><p class="muted small">Tarif bulanan per kategori dipakai otomatis saat mencatat pembayaran & pengingat WA.</p>
     <div class="grid3">${cats.map(c => `<label class="f"><span>Tarif ${esc(c)} (Rp)</span><input type="number" min="0" step="5000" name="t_${esc(c)}" value="${esc(tf[c] || '')}"></label>`).join('')}</div>
     <div class="grid3"><label class="f"><span>Bank</span><input name="bname" value="${esc(bank.name || '')}"></label><label class="f"><span>No. rekening</span><input name="bnum" inputmode="numeric" value="${esc(bank.number || '')}"></label><label class="f"><span>Atas nama</span><input name="bholder" value="${esc(bank.holder || '')}"></label></div>
     <div><button class="btn pri" id="tsv">${ic('check')} Simpan Tarif</button></div></form>
-  <div class="card"><div class="card-h"><div><h2>Paket Harga di Halaman Depan</h2><p class="muted small" style="margin:0">Tampil di bagian "Harga" pada halaman depan (index.html).</p></div><a class="btn ghost sm" href="./" target="_blank">${ic('external-link')} Lihat halaman depan</a></div>
-    <label class="f" style="margin-bottom:1rem"><span>No. WhatsApp admin (tombol "Beli Sekarang")</span><input id="wa" value="${esc(pub.waAdmin || '')}" placeholder="6281234567890"></label>
-    <div class="grid3" id="pl">${plans.map((p, i) => `<fieldset class="form" data-i="${i}"><legend>Paket ${i + 1}</legend>
-      <label class="f"><span>Nama</span><input data-f="name" value="${esc(p.name)}"></label>
-      <label class="f"><span>Deskripsi</span><input data-f="desc" value="${esc(p.desc)}"></label>
-      <div class="grid2"><label class="f"><span>Harga (Rp)</span><input type="number" min="0" data-f="price" value="${esc(p.price)}"></label><label class="f"><span>Per</span><input data-f="period" value="${esc(p.period)}"></label></div>
-      <label class="f"><span>Fitur (satu per baris)</span><textarea data-f="features" rows="6">${esc((p.features || []).join('\n'))}</textarea></label>
-      <label class="check"><input type="radio" name="pop" value="${i}" ${p.popular ? 'checked' : ''}> Tandai "Paling Populer"</label></fieldset>`).join('')}</div>
-    <button class="btn pri" id="psv" style="margin-top:1rem">${ic('check')} Simpan Paket</button></div>`;
+  <form id="hf" class="card form" onsubmit="return false"><div class="card-h"><div><h2>Halaman Depan (Profil Klub)</h2><p class="muted small" style="margin:0">Nama, logo, warna, jadwal, dan daftar level diambil otomatis dari data aplikasi saat Anda menekan "Terbitkan".</p></div><a class="btn ghost sm" href="./" target="_blank" rel="noopener">${ic('external-link')} Lihat halaman depan</a></div>
+    <label class="f"><span>Kalimat sambutan</span><textarea name="tagline" rows="3">${esc(pf.tagline)}</textarea></label>
+    <div class="grid2">
+      <label class="f"><span>No. WhatsApp admin *</span><input name="wa" required inputmode="tel" value="${esc(pf.wa)}" placeholder="08xxxxxxxxxx"></label>
+      <label class="f"><span>Instagram (opsional)</span><input name="instagram" value="${esc(pf.instagram)}" placeholder="@victoriaswimmingclub"></label>
+      <label class="f full"><span>Alamat / nama kolam</span><input name="address" value="${esc(pf.address)}"></label>
+      <label class="f full"><span>Tautan Google Maps (opsional)</span><input name="mapsUrl" type="url" value="${esc(pf.mapsUrl)}" placeholder="https://maps.app.goo.gl/…"></label>
+    </div>
+    <p class="sec-title">Program kelas</p>
+    ${cats.map(c => `<fieldset class="form"><legend>Kelas ${esc(c)}</legend><label class="f"><span>Deskripsi</span><textarea data-desc="${esc(c)}" rows="2">${esc(desc(c))}</textarea></label>
+      <label class="check"><input type="checkbox" data-price="${esc(c)}" ${showPrice(c) ? 'checked' : ''}> Tampilkan tarif (${rp(tf[c] || 0)}/bulan)</label></fieldset>`).join('')}
+    <label class="check"><input type="checkbox" name="showSeat" ${pf.hideSeat ? '' : 'checked'}> Tampilkan sisa kuota tiap kelas di jadwal</label>
+    <div><button class="btn pri" id="hsv">${ic('send')} Terbitkan ke Halaman Depan</button></div>
+    ${pub.profile && pub.profile.updatedAt ? `<p class="muted small">Terakhir diterbitkan: ${new Date(pub.profile.updatedAt).toLocaleString('id-ID')}</p>` : '<p class="muted small">Belum pernah diterbitkan — halaman depan masih memakai isi bawaan.</p>'}
+  </form>`;
   const f = $('#tf', box);
   f.onsubmit = e => { e.preventDefault(); const v = fd(f); busy($('#tsv', box), async () => { await saveSettings({ tariffs: Object.fromEntries(cats.map(c => [c, +v['t_' + c] || 0])), bank: { name: v.bname, number: v.bnum, holder: v.bholder } }); toast('Tarif & rekening disimpan'); }); };
-  $('#psv', box).onclick = e => {
-    const pop = (box.querySelector('[name=pop]:checked') || {}).value;
-    const out = $$('#pl fieldset', box).map((fs, i) => { const g = k => fs.querySelector(`[data-f=${k}]`).value; return { name: g('name').trim(), desc: g('desc').trim(), price: +g('price') || 0, period: g('period').trim(), features: g('features').split('\n').map(x => x.trim()).filter(Boolean), popular: String(i) === pop }; });
-    busy(e.currentTarget, async () => { await set('public', 'landing', { plans: out, waAdmin: $('#wa', box).value.replace(/\D/g, '') }); toast('Paket harga disimpan — halaman depan ikut berubah'); });
+  $('#hsv', box).onclick = e => {
+    const h = $('#hf', box); if (!h.reportValidity()) return;
+    const v = fd(h); const tariffs = S.settings.tariffs || {};
+    busy(e.currentTarget, async () => {
+      const [classes, levels, students] = await Promise.all([list('classes'), list('levels'), list('students')]);
+      const lv = id => (levels.find(l => l.id === id) || {}).name || '';
+      const showSeat = h.showSeat.checked;
+      const profile = {
+        name: S.settings.name || DEFAULT_PROFILE.name, logo: S.settings.logo || '', color: S.settings.color || '',
+        tagline: v.tagline.trim(), wa: v.wa.replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628'), instagram: v.instagram.trim(), address: v.address.trim(), mapsUrl: v.mapsUrl.trim(), hideSeat: !showSeat,
+        programs: cats.map(c => ({ name: c, desc: $(`[data-desc="${c}"]`, h).value.trim(), price: $(`[data-price="${c}"]`, h).checked ? (+tariffs[c] || 0) : 0 })),
+        schedule: classes.filter(c => c.status !== 'Selesai').map(c => ({ day: +c.day, start: c.start, end: c.end, name: c.name, category: c.category, level: lv(c.levelId), capacity: showSeat ? (+c.capacity || 0) : 0, filled: students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif').length })),
+        levels: [...levels].sort(byOrder).map(l => ({ name: l.name, badge: l.badge || '' })),
+        updatedAt: new Date().toISOString()
+      };
+      await set('public', 'landing', { profile });
+      toast('Halaman depan diperbarui');
+      promo(box).then(paint);
+    });
   };
 }

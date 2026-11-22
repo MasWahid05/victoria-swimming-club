@@ -125,7 +125,7 @@ async function ensureProfile(u) {
     await set('users', u.uid, p);
     if (r === 'owner') {
       for (const l of defaultLevels()) await add('levels', l);
-      await set('public', 'landing', { plans: (await import('./logic.js')).DEFAULT_PLANS, waAdmin: '' });
+      await set('public', 'landing', { profile: null });
     }
     p = { id: u.uid, ...p };
   }
