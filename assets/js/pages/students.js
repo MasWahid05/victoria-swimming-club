@@ -1,0 +1,249 @@
+import { S, list, get, add, update, set, remove, isStaff, isAdmin, role } from '../data.js';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, sel, fd, bar, tgl, tglS, ymd, DAYS, rp, waLink } from '../ui.js';
+import { levelOf, progress, isReady, promotionPatch, attTally, byOrder, sortName, ST } from '../logic.js';
+
+export default async function (root, params) {
+  const [a, b] = params;
+  if (!a) return listView(root);
+  if (a === 'new') return formView(root, null);
+  if (b === 'edit') return formView(root, a);
+  return detailView(root, a);
+}
+
+// ================= DAFTAR =================
+async function listView(root) {
+  const [students, classes, levels] = await Promise.all([list('students'), list('classes'), list('levels')]);
+  const cats = S.settings.categories || [];
+  const state = { q: '', status: '', cat: '' };
+  const lvName = s => (levelOf(s, levels) || {}).name || 'Belum ada level';
+  const clsName = s => (classes.find(c => c.id === s.classId) || {}).name || (s.category ? 'Kelas ' + s.category : 'Belum ada kelas');
+  root.innerHTML = pageHead('Siswa', `<span id="cnt">${students.length}</span> siswa`, `
+    <button class="btn ghost" id="bulk">${ic('list-plus')} Tambah Massal</button>
+    <a class="btn pri" href="#/students/new">${ic('plus')} Tambah Siswa</a>`) + `
+    <div class="toolbar"><label class="search">${ic('search')}<input type="search" id="q" placeholder="Cari nama siswa atau orang tua…" aria-label="Cari siswa"></label>
+      ${sel('st', [['', 'Semua Status'], 'Aktif', 'Cuti', 'Berhenti'], '', 'id="st" aria-label="Filter status"')}</div>
+    <div class="chips" id="cats"></div>
+    <div class="list two" id="lst" style="margin-top:.9rem"></div>`;
+  const draw = () => {
+    const base = students.filter(s => (!state.status || (s.status || 'Aktif') === state.status) && (!state.q || (s.name + ' ' + (s.parentName || '')).toLowerCase().includes(state.q)));
+    $('#cats', root).innerHTML = [['', 'Semua'], ...cats.map(c => [c, c])].map(([v, l]) => `<button class="chip ${state.cat === v ? 'on' : ''}" data-c="${esc(v)}">${esc(l)} <b>${base.filter(s => !v || s.category === v).length}</b></button>`).join('');
+    const rows = base.filter(s => !state.cat || s.category === state.cat).sort(sortName);
+    $('#cnt', root).textContent = rows.length;
+    $('#lst', root).innerHTML = rows.length ? rows.map(s => {
+      const ready = isReady(s, levels);
+      return `<a class="item" href="#/students/${s.id}">${avatar(s.name)}<div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc(lvName(s))}</div><div class="s">${esc(clsName(s))}</div></div>
+      ${ready ? `<span class="badge warn">${ic('award')} Siap naik</span>` : (s.status && s.status !== 'Aktif') ? `<span class="badge ${s.status === 'Cuti' ? 'warn' : 'bad'}">${esc(s.status)}</span>` : ''}${ic('chevron-right', 'chev')}</a>`;
+    }).join('') : empty(students.length ? 'Tidak ada siswa yang cocok' : 'Belum ada siswa. Tambahkan siswa pertama Anda.', 'users');
+    paint();
+  };
+  draw();
+  $('#q', root).oninput = e => { state.q = e.target.value.toLowerCase().trim(); draw(); };
+  $('#st', root).onchange = e => { state.status = e.target.value; draw(); };
+  $('#cats', root).onclick = e => { const c = e.target.closest('[data-c]'); if (c) { state.cat = c.dataset.c; draw(); } };
+  $('#bulk', root).onclick = () => bulkAdd(classes, levels);
+}
+
+function bulkAdd(classes, levels) {
+  const cats = S.settings.categories || [];
+  const m = modal({
+    title: 'Tambah Siswa Massal', wide: true, body: `<form id="bf" class="form">
+    <p class="muted small">Satu siswa per baris. Format: <b>Nama Siswa ; Nama Orang Tua ; No. WA</b> (orang tua & WA boleh dikosongkan). Bisa ditempel langsung dari Excel (kolom dipisah Tab).</p>
+    <textarea name="rows" rows="9" required placeholder="Raka Pratama ; Ibu Sari ; 081234567890&#10;Nadia Putri ; Bapak Dedi ; 081298765432&#10;Bima Saputra"></textarea>
+    <div class="grid3">
+      <label class="f"><span>Kategori</span>${sel('category', cats, cats[0])}</label>
+      <label class="f"><span>Kelas</span>${sel('classId', [['', '— Tanpa kelas —'], ...classes.map(c => [c.id, c.name])], '')}</label>
+      <label class="f"><span>Level awal</span>${sel('levelId', [['', '— Ikuti level kelas —'], ...[...levels].sort(byOrder).map(l => [l.id, l.name])], '')}</label>
+    </div></form>`,
+    foot: `<button class="btn ghost" data-x>Batal</button><button class="btn pri" id="bs">${ic('check')} Simpan Semua</button>`
+  });
+  $('#bs', m.el).onclick = e => {
+    const v = fd($('#bf', m.el));
+    const rows = v.rows.split('\n').map(r => r.split(/[;\t]/).map(x => x.trim())).filter(r => r[0]);
+    if (!rows.length) return toast('Isi minimal satu nama', 'err');
+    const c = classes.find(x => x.id === v.classId);
+    busy(e.currentTarget, async () => {
+      for (const [name, parentName = '', parentPhone = ''] of rows) {
+        await add('students', { ...blank(), name, parentName, parentPhone, category: c ? c.category : v.category, classId: v.classId, levelId: v.levelId || (c ? c.levelId : '') });
+      }
+      m.close(); toast(`${rows.length} siswa ditambahkan`); dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+  };
+}
+const blank = () => ({ name: '', dob: '', gender: 'Laki-laki', program: 'Reguler', category: (S.settings.categories || ['Regular'])[0], classId: '', levelId: '', status: 'Aktif', parentName: '', relation: 'Ibu', parentPhone: '', parentEmail: '', emergencyName: '', emergencyPhone: '', medical: '', consent: false, photoConsent: false, notes: '', joinedAt: ymd(), skills: {}, levelHistory: [], createdAt: new Date().toISOString() });
+
+// ================= FORMULIR =================
+async function formView(root, id) {
+  const [classes, levels] = await Promise.all([list('classes'), list('levels')]);
+  const s = id ? await get('students', id) : blank();
+  if (!s) { root.innerHTML = empty('Siswa tidak ditemukan', 'user-x'); return; }
+  const cats = S.settings.categories || [];
+  const lvls = [...levels].sort(byOrder);
+  root.innerHTML = `<a href="#/students${id ? '/' + id : ''}" class="small">${ic('arrow-left')} Kembali</a>` + pageHead(id ? 'Edit Siswa' : 'Tambah Siswa Baru') + `
+  <form id="sf" class="stack">
+    <fieldset class="card"><legend>Data Pribadi</legend><div class="grid2">
+      <label class="f full"><span>Nama Lengkap *</span><input name="name" required value="${esc(s.name)}"></label>
+      <label class="f"><span>Tanggal Lahir</span><input type="date" name="dob" value="${esc(s.dob)}"></label>
+      <label class="f"><span>Jenis Kelamin</span>${sel('gender', ['Laki-laki', 'Perempuan'], s.gender)}</label>
+      <label class="f"><span>Program</span>${sel('program', ['Reguler', 'Privat', 'Semi Privat', 'Kompetisi'], s.program)}</label>
+      <label class="f"><span>Kategori Kelas</span>${sel('category', cats, s.category)}</label>
+      <label class="f"><span>Kelas</span>${sel('classId', [['', '— Belum ada kelas —'], ...classes.map(c => [c.id, `${c.name} (${DAYS[c.day]} ${c.start})`])], s.classId)}</label>
+      <label class="f"><span>Level</span>${sel('levelId', [['', 'Belum ada level'], ...lvls.map(l => [l.id, l.name])], s.levelId)}</label>
+      <label class="f"><span>Status</span>${sel('status', ['Aktif', 'Cuti', 'Berhenti'], s.status)}</label>
+      <label class="f"><span>Tanggal Bergabung</span><input type="date" name="joinedAt" value="${esc(s.joinedAt)}"></label>
+    </div></fieldset>
+    <fieldset class="card"><legend>Data Orang Tua / Wali</legend><div class="grid2">
+      <label class="f"><span>Nama Orang Tua *</span><input name="parentName" required value="${esc(s.parentName)}"></label>
+      <label class="f"><span>Hubungan</span>${sel('relation', ['Ayah', 'Ibu', 'Wali', 'Lainnya'], s.relation)}</label>
+      <label class="f"><span>No. Telepon / WA Orang Tua *</span><input name="parentPhone" required inputmode="tel" value="${esc(s.parentPhone)}" placeholder="08xxxxxxxxxx"></label>
+      <label class="f"><span>Email Orang Tua</span><input type="email" name="parentEmail" value="${esc(s.parentEmail)}"></label>
+    </div></fieldset>
+    <fieldset class="card"><legend>Kontak Darurat & Kesehatan</legend><div class="grid2">
+      <label class="f"><span>Nama Kontak Darurat</span><input name="emergencyName" value="${esc(s.emergencyName)}"></label>
+      <label class="f"><span>No. Telepon Darurat</span><input name="emergencyPhone" inputmode="tel" value="${esc(s.emergencyPhone)}"></label>
+      <label class="f full"><span>Catatan Medis / Keselamatan</span><textarea name="medical" rows="2" placeholder="Alergi, asma, riwayat kejang, dll.">${esc(s.medical)}</textarea></label>
+    </div></fieldset>
+    <fieldset class="card"><legend>Persetujuan</legend>
+      <label class="check"><input type="checkbox" name="consent" ${s.consent ? 'checked' : ''}> Persetujuan orang tua untuk mengikuti latihan</label>
+      <label class="check"><input type="checkbox" name="photoConsent" ${s.photoConsent ? 'checked' : ''}> Izin penggunaan foto/video kegiatan</label>
+      <label class="f" style="margin-top:.6rem"><span>Catatan Tambahan</span><textarea name="notes" rows="2">${esc(s.notes)}</textarea></label>
+    </fieldset>
+    <div class="row gap"><button class="btn pri" id="sv">${ic('check')} ${id ? 'Simpan Perubahan' : 'Tambah Siswa'}</button><a class="btn ghost" href="#/students${id ? '/' + id : ''}">Batal</a></div>
+  </form>`;
+  const f = $('#sf', root);
+  f.classId.onchange = () => { const c = classes.find(x => x.id === f.classId.value); if (c) { f.category.value = c.category; if (!f.levelId.value) f.levelId.value = c.levelId || ''; } };
+  f.onsubmit = e => {
+    e.preventDefault();
+    const v = fd(f); v.consent = f.consent.checked; v.photoConsent = f.photoConsent.checked;
+    busy($('#sv', root), async () => {
+      if (id) {
+        await update('students', id, v);
+        if (v.classId !== s.classId) await syncParents(id, v.classId);
+        toast('Data siswa disimpan'); location.hash = '#/students/' + id;
+      } else {
+        const nid = await add('students', { ...s, ...v }); toast('Siswa ditambahkan'); location.hash = '#/students/' + nid;
+      }
+    });
+  };
+}
+
+// Perbarui daftar kelas yang boleh dilihat akun orang tua siswa ini
+async function syncParents(studentId, classId) {
+  const users = await list('users', [['studentIds', 'array-contains', studentId]]).catch(() => []);
+  for (const u of users) {
+    const kids = await Promise.all((u.studentIds || []).map(i => get('students', i).catch(() => null)));
+    const cids = [...new Set(kids.filter(Boolean).map(k => k.id === studentId ? classId : k.classId).filter(Boolean))];
+    await update('users', u.id, { classIds: cids });
+  }
+}
+
+// ================= DETAIL / PASPOR =================
+async function detailView(root, id) {
+  const s = await get('students', id);
+  const parent = role() === 'parent';
+  if (!s || (parent && !(S.profile.studentIds || []).includes(id))) { root.innerHTML = empty('Siswa tidak ditemukan', 'user-x'); return; }
+  const [levels, classes] = await Promise.all([list('levels'), list('classes')]);
+  const att = s.classId ? await list('attendance', [['classId', '==', s.classId]]).catch(() => []) : [];
+  const pays = isAdmin() ? await list('payments', [['studentId', '==', id]]).catch(() => []) : [];
+  const lv = levelOf(s, levels); const pr = progress(s, lv); const c = classes.find(x => x.id === s.classId);
+  const t = attTally(att)[id] || { H: 0, S: 0, I: 0, A: 0, total: 0 };
+  const lvls = [...levels].sort(byOrder);
+  const curIdx = lvls.findIndex(l => l.id === s.levelId);
+  const ready = isReady(s, levels);
+  const myAtt = att.filter(a => a.records && a.records[id]).sort((a, b) => b.date.localeCompare(a.date));
+  const age = s.dob ? Math.floor((Date.now() - new Date(s.dob)) / 31557600000) : null;
+  const staff = isStaff();
+
+  root.innerHTML = `<a href="${parent ? '#/dashboard' : '#/students'}" class="small">${ic('arrow-left')} Kembali</a>
+  <div class="card" style="margin-top:.6rem"><div class="row gap" style="align-items:flex-start">
+    ${avatar(s.name, 'lg')}<div class="grow" style="flex:1;min-width:180px"><h1 style="margin:0">${esc(s.name)}</h1>
+      <div class="muted">${esc(lv ? lv.name : 'Belum ada level')}${c ? ' · ' + esc(c.name) : ''}</div>
+      <div class="row gap" style="margin-top:.4rem"><span class="badge ${s.status === 'Aktif' || !s.status ? 'ok' : 'warn'}">${esc(s.status || 'Aktif')}</span>${ready ? `<span class="badge warn">${ic('award')} Siap naik level</span>` : ''}${s.medical ? `<span class="badge bad">${ic('heart-pulse')} Catatan medis</span>` : ''}</div></div>
+    ${staff ? `<div class="head-act"><button class="btn ghost sm" id="lk">${ic('link')} Hubungkan Ortu</button><a class="btn ghost sm" href="#/students/${id}/edit">${ic('pencil')} Edit</a>${isAdmin() ? `<button class="btn ghost sm" id="del" style="color:var(--bad)">${ic('trash-2')} Hapus</button>` : ''}</div>` : ''}
+  </div>
+  <div class="kv" style="margin-top:1rem">
+    <div><small>Jenis Kelamin</small><b>${esc(s.gender || '-')}</b></div>
+    <div><small>Tanggal Lahir</small><b>${s.dob ? tglS(s.dob) + (age != null ? ` (${age} th)` : '') : '-'}</b></div>
+    <div><small>Program</small><b>${esc(s.program || '-')} · ${esc(s.category || '')}</b></div>
+    <div><small>Orang Tua</small><b>${esc(s.parentName || '-')} ${s.relation ? `(${esc(s.relation)})` : ''}</b></div>
+    <div><small>Telepon Orang Tua</small><b>${s.parentPhone ? `<a href="${waLink(s.parentPhone, '')}" target="_blank" rel="noopener">${esc(s.parentPhone)}</a>` : '-'}</b></div>
+    <div><small>Bergabung</small><b>${tglS(s.joinedAt)}</b></div>
+    <div><small>Pelatih</small><b>${esc((c && c.coach) || '-')}</b></div>
+    <div><small>Jadwal</small><b>${c ? `${DAYS[c.day]}, ${esc(c.start)}–${esc(c.end)}` : '-'}</b></div>
+    ${staff ? `<div><small>Kontak Darurat</small><b>${esc(s.emergencyName || '-')} ${esc(s.emergencyPhone || '')}</b></div>` : ''}
+  </div>
+  ${s.medical && staff ? `<div class="note bad" style="margin-top:1rem">${ic('heart-pulse')}<div><b>Catatan medis:</b> ${esc(s.medical)}</div></div>` : ''}
+  </div>
+
+  <div class="stats" style="margin-top:1rem">
+    <div class="stat"><span class="si ok">${ic('calendar-check')}</span><b>${t.H}/${t.total}</b><small>Kehadiran</small></div>
+    <div class="stat"><span class="si">${ic('circle-check')}</span><b>${Object.keys(s.skills || {}).length}</b><small>Kemampuan Lulus</small></div>
+    <div class="stat"><span class="si vio">${ic('list-checks')}</span><b>${pr.total}</b><small>Kompetensi Level Ini</small></div>
+    <div class="stat"><span class="si warn">${ic('award')}</span><b>${(s.levelHistory || []).length}</b><small>Kenaikan Level</small></div>
+  </div>
+
+  <div class="cols">
+    <div class="card"><div class="card-h"><h2>Paspor Perkembangan</h2>${staff && (ready || (lv && curIdx < lvls.length - 1) || !lv) && lvls.length ? `<button class="btn ${ready ? 'pri' : 'ghost'} sm" id="promo">${ic('arrow-up-circle')} ${lv ? 'Naikkan Level' : 'Tetapkan Level 1'}</button>` : ''}</div>
+      ${lvls.length ? `<div class="passport">${lvls.map((l, i) => {
+        const p = progress(s, l); const got = curIdx > i || (curIdx === i && p.total && p.done === p.total); const cur = i === curIdx;
+        return `<details class="pp-level ${got ? 'got' : ''} ${cur ? 'cur' : ''}" ${cur ? 'open' : ''}><summary><span class="medal">🏅</span><div class="grow" style="flex:1;min-width:0"><b>${esc(l.name)}</b><div class="muted small">${esc(l.badge || '')} · ${p.done}/${p.total}</div>${bar(p.pct, got ? 'ok' : '')}</div>${cur ? '<span class="badge pri">Sekarang</span>' : got ? '<span class="badge ok">Lulus</span>' : ''}</summary>
+          <div class="comp-list">${(l.competencies || []).map(k => { const d = s.skills && s.skills[k.id];
+            return staff ? `<button type="button" class="comp ${d ? 'done' : ''}" data-k="${k.id}">${ic(d ? 'circle-check' : 'circle')}<span class="grow" style="flex:1">${esc(k.name)}</span>${d ? `<small class="muted">${tglS(d)}</small>` : ''}</button>`
+              : `<div class="comp ${d ? 'done' : ''}">${ic(d ? 'circle-check' : 'circle')}<span style="flex:1">${esc(k.name)}</span>${d ? `<small class="muted">${tglS(d)}</small>` : ''}</div>`; }).join('')}</div></details>`;
+      }).join('')}</div>` : empty('Level belum dikonfigurasi. Atur di menu Kurikulum.', 'graduation-cap')}
+    </div>
+    <div class="stack">
+      <div class="card"><h2>Riwayat Perkembangan Level</h2>${(s.levelHistory || []).length ? `<div class="list">${[...s.levelHistory].reverse().map(h => `<div class="item"><span style="font-size:1.4rem">🏅</span><div class="grow"><div class="t">${esc(h.levelName)}</div><div class="s">Dari ${esc(h.fromName || '-')} · ${tglS(h.date)}</div></div></div>`).join('')}</div>` : `<p class="muted">Belum ada riwayat kenaikan level yang tercatat.</p>`}</div>
+      <div class="card"><h2>Riwayat Kehadiran</h2>${myAtt.length ? `<div class="list">${myAtt.slice(0, 10).map(a => { const v = a.records[id]; return `<div class="row-between small"><span>${tgl(a.date)}</span><span class="badge ${v === 'H' ? 'ok' : v === 'A' ? 'bad' : 'warn'}">${ST[v]}</span></div>`; }).join('')}</div>` : '<p class="muted">Belum ada catatan absensi.</p>'}</div>
+      ${isAdmin() ? `<div class="card"><div class="card-h"><h2>Pembayaran</h2><a class="small" href="#/finance">Keuangan</a></div>${pays.length ? pays.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6).map(p => `<div class="row-between small" style="padding:.3rem 0"><span>${tglS(p.date)} · ${esc(p.note || '')}</span><b>${rp(p.amount)}</b><span class="badge ${p.status === 'Lunas' ? 'ok' : 'warn'}">${esc(p.status)}</span></div>`).join('') : '<p class="muted">Belum ada pembayaran.</p>'}</div>` : ''}
+    </div>
+  </div>`;
+
+  const refresh = () => detailView(root, id).then(paint);
+  if (staff) {
+    $$('.comp[data-k]', root).forEach(b => b.onclick = async () => {
+      const skills = { ...(s.skills || {}) };
+      if (skills[b.dataset.k]) delete skills[b.dataset.k]; else skills[b.dataset.k] = ymd();
+      try { await update('students', id, { skills }); s.skills = skills; refresh(); } catch (e) { toast(e.message, 'err'); }
+    });
+    const pb = $('#promo', root);
+    if (pb) pb.onclick = async () => {
+      const { patch, next } = promotionPatch(s, levels);
+      if (!ready && lv && !(await confirmDlg(`${s.name} belum lulus semua kompetensi ${lv.name}. Tetap naikkan ke ${next.name}?`, 'Naikkan', false))) return;
+      busy(pb, async () => { await update('students', id, patch); toast(`🏅 ${s.name} naik ke ${next.name}`); refresh(); });
+    };
+    $('#lk', root).onclick = () => linkParent(s, c);
+    const del = $('#del', root);
+    if (del) del.onclick = async () => { if (await confirmDlg(`Hapus data ${s.name}? Riwayat penilaian ikut terhapus.`)) busy(del, async () => { await remove('students', id); toast('Siswa dihapus'); location.hash = '#/students'; }); };
+  }
+}
+
+function linkParent(s, c) {
+  const link = location.origin + location.pathname;
+  const m = modal({
+    title: 'Hubungkan Akun Orang Tua', body: `<form id="lf" class="form">
+    <p class="muted small">Masukkan email Google/akun orang tua. Setelah masuk ke aplikasi dengan email ini, orang tua otomatis bisa melihat paspor perkembangan, absensi, dan laporan <b>${esc(s.name)}</b>.</p>
+    <label class="f"><span>Email orang tua</span><input type="email" name="email" required value="${esc(s.parentEmail || '')}"></label></form>`,
+    foot: `<button class="btn ghost" data-x>Batal</button><button class="btn pri" id="ls">${ic('link')} Hubungkan</button>`
+  });
+  $('#ls', m.el).onclick = e => {
+    const email = $('#lf', m.el).email.value.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Email tidak valid', 'err');
+    busy(e.currentTarget, async () => {
+      const users = await list('users', [['email', '==', email]]);
+      const u = users[0];
+      if (u) {
+        if (['owner', 'head', 'coach'].includes(u.role)) throw new Error('Email ini milik akun staf.');
+        const sids = [...new Set([...(u.studentIds || []), s.id])]; const cids = [...new Set([...(u.classIds || []), s.classId].filter(Boolean))];
+        await update('users', u.id, { role: 'parent', studentIds: sids, classIds: cids });
+      } else {
+        const inv = await get('invites', email).catch(() => null);
+        await set('invites', email, { email, role: 'parent', studentIds: [...new Set([...(inv && inv.studentIds || []), s.id])], classIds: [...new Set([...(inv && inv.classIds || []), s.classId].filter(Boolean))], by: S.profile.name, createdAt: new Date().toISOString() });
+      }
+      if (!s.parentEmail) await update('students', s.id, { parentEmail: email });
+      const msg = `Assalamu'alaikum Bapak/Ibu ${s.parentName || ''}.\n\nAkun orang tua untuk *${s.name}* di ${S.settings.name} sudah aktif. Silakan masuk dengan email ${email} di:\n${link}\n\nDi sana Bapak/Ibu bisa memantau perkembangan, absensi, dan laporan latihan.`;
+      $('.modal-b', m.el).innerHTML = `<div class="note ok">${ic('circle-check')}<div>${u ? 'Akun <b>' + esc(email) + '</b> sudah terhubung.' : 'Undangan dibuat. Akun akan terhubung otomatis saat orang tua pertama kali masuk dengan <b>' + esc(email) + '</b>.'}</div></div>`;
+      $('.modal-f', m.el).innerHTML = `<button class="btn ghost" data-x>Tutup</button>${s.parentPhone ? `<a class="btn wa" target="_blank" rel="noopener" href="${waLink(s.parentPhone, msg)}">${ic('message-circle')} Kirim info via WA</a>` : ''}`;
+      paint();
+    });
+  };
+}

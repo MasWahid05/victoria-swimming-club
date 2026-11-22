@@ -1,0 +1,86 @@
+rules_version = '2';
+// Aturan keamanan SwimPulse — salin seluruh isi file ini ke
+// Firebase Console → Firestore Database → Rules → Publish
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function userDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function role() { return signed() && exists(userDoc()) ? get(userDoc()).data.role : 'none'; }
+    function staff() { return role() in ['owner', 'head', 'coach']; }
+    function admin() { return role() in ['owner', 'head']; }
+    function active() { return staff() || role() == 'parent'; }
+    function myClasses() { return get(userDoc()).data.get('classIds', []); }
+    function myStudents() { return get(userDoc()).data.get('studentIds', []); }
+    function email() { return request.auth.token.email.lower(); }
+
+    // Pengaturan akademi — dibuat sekali oleh pengguna pertama (pemilik)
+    match /settings/{id} {
+      allow read: if signed();
+      allow create: if signed() && id == 'academy' && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if admin();
+    }
+    // Data publik halaman depan (paket harga)
+    match /public/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+    match /users/{uid} {
+      allow read: if signed() && (uid == request.auth.uid || staff());
+      allow create: if signed() && uid == request.auth.uid && (
+        request.resource.data.role == 'pending'
+        || (request.resource.data.role == 'owner' && get(/databases/$(database)/documents/settings/academy).data.ownerUid == request.auth.uid)
+        || (exists(/databases/$(database)/documents/invites/$(email()))
+            && get(/databases/$(database)/documents/invites/$(email())).data.role == request.resource.data.role
+            && get(/databases/$(database)/documents/invites/$(email())).data.get('studentIds', []) == request.resource.data.studentIds
+            && get(/databases/$(database)/documents/invites/$(email())).data.get('classIds', []) == request.resource.data.classIds)
+      );
+      allow update: if admin()
+        || (staff() && resource.data.role in ['parent', 'pending'] && request.resource.data.role in ['parent', 'pending'])
+        || (uid == request.auth.uid && request.resource.data.role == resource.data.role
+            && request.resource.data.get('studentIds', []) == resource.data.get('studentIds', [])
+            && request.resource.data.get('classIds', []) == resource.data.get('classIds', []));
+      allow delete: if admin();
+    }
+    match /invites/{em} {
+      allow get: if signed() && (staff() || em == email());
+      allow list: if staff();
+      allow create, update: if admin() || (staff() && request.resource.data.role == 'parent');
+      allow delete: if admin();
+    }
+    match /levels/{id} {
+      allow read: if active();
+      allow write: if admin();
+    }
+    match /classes/{id} {
+      allow read: if signed();
+      allow create, update: if staff();
+      allow delete: if admin();
+    }
+    match /students/{id} {
+      allow read: if staff() || (role() == 'parent' && id in myStudents());
+      allow create, update: if staff();
+      allow delete: if admin();
+    }
+    match /attendance/{id} {
+      allow read: if staff() || (role() == 'parent' && resource.data.classId in myClasses());
+      allow write: if staff();
+    }
+    match /reports/{id} {
+      allow read: if staff() || (role() == 'parent' && resource.data.classId in myClasses());
+      allow write: if staff();
+    }
+    match /payments/{id} {
+      allow read, write: if admin();
+    }
+    match /announcements/{id} {
+      allow read: if active();
+      allow create, update: if staff();
+      allow delete: if admin();
+    }
+    match /registrations/{id} {
+      allow create: if signed() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'menunggu';
+      allow read: if admin() || (signed() && resource.data.uid == request.auth.uid);
+      allow update, delete: if admin();
+    }
+  }
+}

@@ -1,0 +1,203 @@
+// Lapisan data: Firebase (online) atau penyimpanan lokal (Mode Demo)
+import { firebaseConfig } from './config.js';
+import { uid, ymd } from './ui.js';
+import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js';
+
+export const DEMO = !firebaseConfig.apiKey || /GANTI/.test(firebaseConfig.apiKey);
+const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let F = null;
+export const S = { user: null, profile: null, settings: null };
+export const role = () => (S.profile && S.profile.role) || 'none';
+export const isStaff = () => ['owner', 'head', 'coach'].includes(role());
+export const isAdmin = () => ['owner', 'head'].includes(role());
+export const ROLE_LABEL = { owner: 'Pemilik', head: 'Kepala Pelatih', coach: 'Pelatih', parent: 'Orang Tua', pending: 'Menunggu' };
+
+// ---------- cache ----------
+const cache = {};
+const invalidate = col => { for (const k of Object.keys(cache)) if (k.startsWith(col + '|')) delete cache[k]; };
+export const clearCache = () => { for (const k of Object.keys(cache)) delete cache[k]; };
+const clean = o => JSON.parse(JSON.stringify(o));
+
+// ---------- penyimpanan lokal (demo) ----------
+const LKEY = 'swimpulse_demo_v1';
+let mem = null;
+function ldb() {
+  if (!mem) {
+    try { mem = JSON.parse(localStorage.getItem(LKEY)); } catch { mem = null; }
+    if (!mem) { mem = seed(); lsave(); }
+  }
+  return mem;
+}
+function lsave() {
+  try { localStorage.setItem(LKEY, JSON.stringify(mem)); }
+  catch (e) { throw new Error('Penyimpanan perangkat penuh (Mode Demo). Kurangi foto atau sambungkan Firebase.'); }
+}
+export function resetDemo() { try { localStorage.removeItem(LKEY); } catch { } mem = null; clearCache(); }
+function match(d, [f, op, v]) {
+  const x = d[f];
+  if (op === '==') return x == v; if (op === 'in') return v.includes(x);
+  if (op === 'array-contains') return Array.isArray(x) && x.includes(v);
+  if (op === '>=') return x >= v; if (op === '<=') return x <= v; return true;
+}
+
+// ---------- API data ----------
+export async function list(col, where = []) {
+  const key = col + '|' + JSON.stringify(where);
+  if (cache[key]) return cache[key];
+  let out;
+  if (DEMO) {
+    const t = ldb()[col] || {};
+    out = Object.entries(t).map(([id, d]) => ({ id, ...d })).filter(d => where.every(w => match(d, w)));
+  } else {
+    const { collection, query, where: W, getDocs } = F.fs;
+    const q = query(collection(F.db, col), ...where.map(w => W(...w)));
+    out = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+  cache[key] = out;
+  return out;
+}
+export async function get(col, id) {
+  if (DEMO) { const d = (ldb()[col] || {})[id]; return d ? { id, ...clean(d) } : null; }
+  const s = await F.fs.getDoc(F.fs.doc(F.db, col, id));
+  return s.exists() ? { id: s.id, ...s.data() } : null;
+}
+export async function add(col, data) {
+  invalidate(col);
+  if (DEMO) { const id = uid(); (ldb()[col] ??= {})[id] = clean(data); lsave(); return id; }
+  return (await F.fs.addDoc(F.fs.collection(F.db, col), clean(data))).id;
+}
+export async function set(col, id, data) {
+  invalidate(col);
+  if (DEMO) { (ldb()[col] ??= {})[id] = clean(data); lsave(); return; }
+  await F.fs.setDoc(F.fs.doc(F.db, col, id), clean(data));
+}
+export async function update(col, id, patch) {
+  invalidate(col);
+  if (DEMO) { const t = ldb()[col] ??= {}; t[id] = { ...(t[id] || {}), ...clean(patch) }; lsave(); return; }
+  await F.fs.updateDoc(F.fs.doc(F.db, col, id), clean(patch));
+}
+export async function remove(col, id) {
+  invalidate(col);
+  if (DEMO) { delete (ldb()[col] || {})[id]; lsave(); return; }
+  await F.fs.deleteDoc(F.fs.doc(F.db, col, id));
+}
+export async function saveSettings(patch) {
+  S.settings = { ...S.settings, ...patch };
+  await update('settings', 'academy', patch);
+}
+
+// ---------- otentikasi ----------
+let pendingName = '';
+export async function start(cb) {
+  if (DEMO) {
+    let r = null; try { r = sessionStorage.getItem('swimpulse_demo_role'); } catch { }
+    if (r) await demoProfile(r);
+    cb(); return;
+  }
+  const [{ initializeApp }, A, FS] = await Promise.all([import(G + 'firebase-app.js'), import(G + 'firebase-auth.js'), import(G + 'firebase-firestore.js')]);
+  const app = initializeApp(firebaseConfig);
+  let db;
+  try { db = FS.initializeFirestore(app, { localCache: FS.persistentLocalCache({ tabManager: FS.persistentMultipleTabManager() }) }); }
+  catch { db = FS.getFirestore(app); }
+  F = { app, db, fs: FS, fa: A, auth: A.getAuth(app) };
+  A.onAuthStateChanged(F.auth, async u => {
+    clearCache(); S.user = u; S.profile = null; S.settings = null; S.error = null;
+    if (u) { try { await ensureProfile(u); } catch (e) { console.error(e); S.error = e; } }
+    cb();
+  });
+}
+
+async function ensureProfile(u) {
+  const email = (u.email || '').toLowerCase();
+  let st = await get('settings', 'academy');
+  let p = await get('users', u.uid);
+  if (!p) {
+    let r = 'pending', extra = {};
+    if (!st) {
+      st = { ...DEFAULT_SETTINGS, ownerUid: u.uid };
+      await set('settings', 'academy', st);
+      r = 'owner';
+    } else {
+      const inv = await get('invites', email).catch(() => null);
+      if (inv) { r = inv.role; extra = { studentIds: inv.studentIds || [], classIds: inv.classIds || [] }; }
+    }
+    p = { name: pendingName || u.displayName || email.split('@')[0], email, phone: '', role: r, studentIds: [], classIds: [], ...extra, createdAt: new Date().toISOString() };
+    await set('users', u.uid, p);
+    if (r === 'owner') {
+      for (const l of defaultLevels()) await add('levels', l);
+      await set('public', 'landing', { plans: (await import('./logic.js')).DEFAULT_PLANS, waAdmin: '' });
+    }
+    p = { id: u.uid, ...p };
+  }
+  S.profile = p; S.settings = st || { ...DEFAULT_SETTINGS };
+}
+export async function refreshProfile() {
+  if (DEMO) { await demoProfile(S.profile.role); return; }
+  if (F && F.auth.currentUser) { clearCache(); await ensureProfile(F.auth.currentUser); }
+}
+export async function loginGoogle() { await F.fa.signInWithPopup(F.auth, new F.fa.GoogleAuthProvider()); }
+export async function loginEmail(e, p) { await F.fa.signInWithEmailAndPassword(F.auth, e.trim(), p); }
+export async function registerEmail(name, e, p) {
+  pendingName = name.trim();
+  const c = await F.fa.createUserWithEmailAndPassword(F.auth, e.trim(), p);
+  await F.fa.updateProfile(c.user, { displayName: pendingName });
+}
+export async function resetPassword(e) { await F.fa.sendPasswordResetEmail(F.auth, e.trim()); }
+export async function logout() {
+  if (DEMO) { try { sessionStorage.removeItem('swimpulse_demo_role'); } catch { } S.profile = null; S.user = null; return; }
+  await F.fa.signOut(F.auth);
+}
+export async function demoLogin(r) { try { sessionStorage.setItem('swimpulse_demo_role', r); } catch { } await demoProfile(r); }
+async function demoProfile(r) {
+  const id = 'demo-' + r;
+  S.user = { uid: id, email: id + '@demo.local' };
+  S.profile = await get('users', id);
+  S.settings = await get('settings', 'academy');
+}
+
+// ---------- data contoh untuk Mode Demo (nama fiktif) ----------
+function seed() {
+  const db = { settings: {}, users: {}, levels: {}, classes: {}, students: {}, attendance: {}, reports: {}, payments: {}, announcements: {}, registrations: {}, invites: {}, public: {} };
+  db.settings.academy = { ...DEFAULT_SETTINGS, name: 'Akademi Renang Demo', address: 'Kolam Renang Tirta, Jl. Contoh No. 1', ownerUid: 'demo-owner' };
+  const lv = defaultLevels(); const lvIds = lv.map(l => { const id = uid(); db.levels[id] = l; return id; });
+  const today = new Date(); const back = n => { const d = new Date(today); d.setDate(d.getDate() - n); return ymd(d); };
+  const cls = [
+    { name: 'Regular N1', category: 'Regular', day: 0, start: '16:00', end: '17:00', levelId: lvIds[0], capacity: 8 },
+    { name: 'Regular N2', category: 'Regular', day: 2, start: '16:00', end: '17:00', levelId: lvIds[1], capacity: 8 },
+    { name: 'Regular N3', category: 'Regular', day: 2, start: '15:00', end: '16:00', levelId: lvIds[2], capacity: 8 },
+    { name: 'Private P1', category: 'Private', day: 6, start: '07:30', end: '08:30', levelId: lvIds[0], capacity: 3 }
+  ];
+  const clsIds = cls.map(c => {
+    const id = uid(); const sd = back(42);
+    db.classes[id] = { ...c, coach: 'Pelatih Demo', location: 'Kolam Tirta', lane: '2', startDate: sd, totalSessions: 8, sessionDates: genSessions(sd, c.day, 8), status: 'Berjalan' };
+    return id;
+  });
+  const names = [['Raka Pratama', 'L'], ['Nadia Putri', 'P'], ['Bima Saputra', 'L'], ['Alya Rahma', 'P'], ['Dafa Ramadhan', 'L'], ['Keisha Amalia', 'P'], ['Fikri Hidayat', 'L'], ['Salsa Nabila', 'P'], ['Gilang Mahesa', 'L'], ['Zahra Aulia', 'P'], ['Arka Wijaya', 'L'], ['Mira Lestari', 'P']];
+  const stIds = names.map(([n, g], i) => {
+    const ci = i < 4 ? 0 : i < 7 ? 1 : i < 10 ? 2 : 3; const c = db.classes[clsIds[ci]]; const level = db.levels[c.levelId];
+    const skills = {}; level.competencies.forEach((k, j) => { if (j < (i % 5) + 2 || i === 0) skills[k.id] = back(14 - j); });
+    const id = uid();
+    db.students[id] = { name: n, gender: g === 'L' ? 'Laki-laki' : 'Perempuan', dob: `20${15 + (i % 6)}-0${(i % 9) + 1}-1${i % 9}`, program: ci === 3 ? 'Privat' : 'Reguler', category: c.category, classId: clsIds[ci], levelId: c.levelId, status: 'Aktif', parentName: 'Orang Tua ' + n.split(' ')[0], relation: 'Ibu', parentPhone: '0812000000' + String(i).padStart(2, '0'), parentEmail: '', emergencyName: '', emergencyPhone: '', medical: i === 3 ? 'Asma ringan — bawa inhaler' : '', consent: true, photoConsent: i % 4 !== 0, notes: '', joinedAt: back(60), skills, levelHistory: [], createdAt: new Date().toISOString() };
+    return id;
+  });
+  // absensi beberapa sesi yang sudah lewat
+  for (const cid of clsIds) {
+    const c = db.classes[cid]; const members = stIds.filter(s => db.students[s].classId === cid);
+    c.sessionDates.filter(d => d < ymd()).forEach((d, k) => {
+      const records = {}; members.forEach((s, j) => { records[s] = (j + k) % 7 === 3 ? 'A' : (j + k) % 9 === 5 ? 'S' : 'H'; });
+      db.attendance[cid + '_' + d] = { classId: cid, date: d, records };
+    });
+  }
+  const c0 = db.classes[clsIds[0]]; const d0 = c0.sessionDates.filter(d => d < ymd()).pop() || back(7);
+  db.reports[uid()] = { type: 'harian', classId: clsIds[0], className: c0.name, date: d0, label: '', materials: ['Meniup gelembung di dalam air', 'Berpegangan di tepi sambil menendang'], presentIds: stIds.slice(0, 3), present: names.slice(0, 3).map(n => n[0]), trial: '', photos: [], closing: DEFAULT_SETTINGS.dailyClosing, author: 'Pelatih Demo', createdAt: new Date().toISOString() };
+  const m = ymd().slice(0, 7);
+  stIds.slice(0, 7).forEach((s, i) => { db.payments[uid()] = { date: back(i + 1), month: m, studentId: s, studentName: db.students[s].name, category: db.students[s].category, amount: db.settings.academy.tariffs[db.students[s].category], method: i % 2 ? 'Transfer' : 'Tunai', status: 'Lunas', note: 'SPP ' + m, createdAt: new Date().toISOString() }; });
+  db.announcements[uid()] = { title: 'Libur latihan tanggal merah', body: 'Latihan pada hari libur nasional ditiadakan dan diganti di pekan berikutnya. Terima kasih.', audience: 'Semua', date: back(2), author: 'Pemilik Demo', createdAt: new Date().toISOString() };
+  db.users['demo-owner'] = { name: 'Pemilik Demo', email: 'pemilik@demo.local', phone: '', role: 'owner', studentIds: [], classIds: [] };
+  db.users['demo-coach'] = { name: 'Pelatih Demo', email: 'pelatih@demo.local', phone: '', role: 'coach', studentIds: [], classIds: [] };
+  db.users['demo-parent'] = { name: 'Orang Tua Raka', email: 'ortu@demo.local', phone: '', role: 'parent', studentIds: [stIds[0]], classIds: [clsIds[0]] };
+  db.users['demo-pending'] = { name: 'Calon Orang Tua', email: 'calon@demo.local', phone: '', role: 'pending', studentIds: [], classIds: [] };
+  db.registrations[uid()] = { uid: 'demo-pending', email: 'calon@demo.local', parentName: 'Calon Orang Tua', phone: '081200009999', studentName: 'Kirana Ayu', category: 'Regular', classId: clsIds[0], className: c0.name, status: 'menunggu', createdAt: new Date().toISOString() };
+  db.public.landing = { plans: null, waAdmin: '' };
+  return db;
+}
