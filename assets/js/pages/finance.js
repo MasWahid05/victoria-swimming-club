@@ -1,6 +1,6 @@
 import { S, list, add, update, remove } from '../data.js';
 import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, fd, modal, confirmDlg, rp, ym, ymd, tglS, bulan, MONTHS, loadScript, LIB, waLink } from '../ui.js';
-import { sortName } from '../logic.js';
+import { sortName, tariffOf, residentLabel } from '../logic.js';
 import { newPdf, pdfHead, pdfTable, savePdf, toExcel, pdfSign } from '../export.js';
 import { palette, chartDefaults } from './stats.js';
 
@@ -29,8 +29,8 @@ export default async function render(root, _p, ctx) {
         <td style="white-space:nowrap"><button class="icon-btn" data-k="${p.id}" title="Kwitansi PDF" aria-label="Kwitansi">${ic('receipt')}</button><button class="icon-btn" data-e="${p.id}" title="Edit" aria-label="Edit">${ic('pencil')}</button><button class="icon-btn" data-d="${p.id}" title="Hapus" aria-label="Hapus">${ic('trash-2')}</button></td></tr>`).join('')}</tbody></table></div>` : empty('Belum ada transaksi bulan ini', 'wallet')}
     </div>
     <div class="card"><div class="card-h"><h2>Belum bayar ${bulan(month)}</h2><span class="badge warn">${unpaid.length} siswa</span></div>
-      ${unpaid.length ? `<div class="list two">${unpaid.map(s => `<div class="item"><div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.category || '')} · tarif ${rp((S.settings.tariffs || {})[s.category])}</div></div>
-        ${s.parentPhone ? `<a class="icon-btn" title="Ingatkan via WA" aria-label="Ingatkan via WA" target="_blank" rel="noopener" href="${waLink(s.parentPhone, `Assalamu'alaikum Bapak/Ibu ${s.parentName || ''}. Kami mengingatkan pembayaran latihan renang *${s.name}* untuk bulan ${bulan(month)} sebesar ${rp((S.settings.tariffs || {})[s.category])}.${S.settings.bank && S.settings.bank.number ? `\n\nTransfer ke ${S.settings.bank.name} ${S.settings.bank.number} a.n. ${S.settings.bank.holder}.` : ''}\n\nTerima kasih 🙏 — ${S.settings.name}`)}">${ic('message-circle')}</a>` : ''}
+      ${unpaid.length ? `<div class="list two">${unpaid.map(s => `<div class="item"><div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.category || '')} · ${residentLabel(s)} · tarif ${rp(tariffOf(s, S.settings))}</div></div>
+        ${s.parentPhone ? `<a class="icon-btn" title="Ingatkan via WA" aria-label="Ingatkan via WA" target="_blank" rel="noopener" href="${waLink(s.parentPhone, `Assalamu'alaikum Bapak/Ibu ${s.parentName || ''}. Kami mengingatkan pembayaran latihan renang *${s.name}* untuk bulan ${bulan(month)} sebesar ${rp(tariffOf(s, S.settings))}.${S.settings.bank && S.settings.bank.number ? `\n\nTransfer ke ${S.settings.bank.name} ${S.settings.bank.number} a.n. ${S.settings.bank.holder}.` : ''}\n\nTerima kasih 🙏 — ${S.settings.name}`)}">${ic('message-circle')}</a>` : ''}
         <button class="btn soft sm" data-pay="${s.id}">${ic('plus')} Catat</button></div>`).join('')}</div>` : '<p class="muted">Semua siswa aktif sudah membayar 🎉</p>'}</div>`;
     paint();
     $('#mm', root).onchange = e => { month = e.target.value || ym(); sessionStorage.setItem('sp_fin_month', month); draw(); };
@@ -59,7 +59,7 @@ export default async function render(root, _p, ctx) {
 function payForm(p, students, month, done) {
   const editing = p && p.id;
   const v = { date: ymd(), month, studentId: '', amount: '', method: 'Tunai', status: 'Lunas', note: 'SPP ' + bulan(month), ...(p || {}) };
-  const tariff = id => { const s = students.find(x => x.id === id); return s ? (S.settings.tariffs || {})[s.category] || '' : ''; };
+  const tariff = id => { const s = students.find(x => x.id === id); return s ? tariffOf(s, S.settings) || '' : ''; };
   if (!v.amount && v.studentId) v.amount = tariff(v.studentId);
   const m = modal({
     title: editing ? 'Edit Pembayaran' : 'Tambah Pembayaran', body: `<form id="pf" class="form grid2">
@@ -78,7 +78,7 @@ function payForm(p, students, month, done) {
   $('#ps', m.el).onclick = e => {
     if (!f.reportValidity()) return;
     const d = fd(f); const s = students.find(x => x.id === d.studentId);
-    const data = { ...d, amount: +d.amount, studentName: s.name, category: s.category || '' };
+    const data = { ...d, amount: +d.amount, studentName: s.name, category: s.category || '', resident: !!s.resident };
     busy(e.currentTarget, async () => { if (editing) await update('payments', p.id, data); else await add('payments', { ...data, createdAt: new Date().toISOString() }); m.close(); toast('Pembayaran disimpan'); done(); });
   };
 }

@@ -9,7 +9,7 @@ export default async function render(root) {
   const link = location.origin + location.pathname;
   root.innerHTML = pageHead('Persetujuan Pendaftaran', 'Pendaftaran peserta baru dan akun yang menunggu ditinjau') + `
   <div class="card"><div class="card-h"><h2>Pendaftaran siswa</h2><span class="badge warn">${waiting.length}</span></div>
-    ${waiting.length ? `<div class="list">${waiting.map(r => `<div class="item" style="flex-wrap:wrap">${avatar(r.studentName)}<div class="grow"><div class="t">${esc(r.studentName)}</div><div class="s">${esc(r.parentName)} · ${esc(r.email)} · ${esc(r.phone || '')}</div><div class="s">Kelas ${esc(r.category)}${r.className ? ' · ' + esc(r.className) : ''} · ${tglS(String(r.createdAt).slice(0, 10))}</div></div>
+    ${waiting.length ? `<div class="list">${waiting.map(r => `<div class="item" style="flex-wrap:wrap">${avatar(r.studentName)}<div class="grow"><div class="t">${esc(r.studentName)}</div><div class="s">${esc(r.parentName)} · ${esc(r.email)} · ${esc(r.phone || '')}</div><div class="s">${r.resident ? 'Penghuni · ' : 'Non-penghuni · '}Kelas ${esc(r.category)}${r.className ? ' · ' + esc(r.className) : ''} · ${tglS(String(r.createdAt).slice(0, 10))}</div></div>
       <div class="row gap"><button class="btn ghost sm" data-no="${r.id}" style="color:var(--bad)">${ic('x')} Tolak</button><button class="btn pri sm" data-ok="${r.id}">${ic('check')} Setujui</button></div></div>`).join('')}</div>` : empty('Tidak ada pendaftaran yang menunggu', 'inbox')}
   </div>
   <div class="card"><div class="card-h"><h2>Akun baru tanpa pendaftaran</h2><span class="badge">${pendingUsers.length}</span></div>
@@ -30,7 +30,7 @@ export default async function render(root) {
     });
     m.el.querySelector('#ap').onclick = e => busy(e.currentTarget, async () => {
       const cid = m.el.querySelector('[name=classId]').value; const c = classes.find(x => x.id === cid);
-      const sid = await add('students', { name: r.studentName, dob: '', gender: 'Laki-laki', program: 'Reguler', category: c ? c.category : r.category, classId: cid, levelId: c ? c.levelId || '' : '', status: 'Aktif', parentName: r.parentName, relation: 'Ibu', parentPhone: r.phone || '', parentEmail: r.email, emergencyName: '', emergencyPhone: '', medical: '', consent: true, photoConsent: false, notes: 'Mendaftar lewat aplikasi', joinedAt: ymd(), skills: {}, levelHistory: [], createdAt: new Date().toISOString() });
+      const sid = await add('students', { name: r.studentName, dob: '', gender: 'Laki-laki', program: 'Reguler', category: c ? c.category : r.category, classId: cid, levelId: c ? c.levelId || '' : '', status: 'Aktif', resident: !!r.resident, parentName: r.parentName, relation: 'Ibu', parentPhone: r.phone || '', parentEmail: r.email, emergencyName: '', emergencyPhone: '', medical: '', consent: true, photoConsent: false, notes: 'Mendaftar lewat aplikasi', joinedAt: ymd(), skills: {}, levelHistory: [], createdAt: new Date().toISOString() });
       const u = users.find(x => x.id === r.uid);
       if (u) await update('users', u.id, { role: 'parent', studentIds: [...new Set([...(u.studentIds || []), sid])], classIds: [...new Set([...(u.classIds || []), cid].filter(Boolean))] });
       await update('registrations', r.id, { status: 'disetujui', decidedBy: S.profile.name, decidedAt: new Date().toISOString() });

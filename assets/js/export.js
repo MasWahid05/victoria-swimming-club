@@ -16,15 +16,18 @@ export async function toExcel(filename, sheets) {
 
 export async function newPdf(orientation = 'p') {
   await loadScript(LIB.jspdf); await loadScript(LIB.autotable);
+  if (!defaultLogo) defaultLogo = await fetch('assets/img/icon-256.png').then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).catch(() => '');
   return new window.jspdf.jsPDF({ orientation, unit: 'mm', format: 'a4' });
 }
+let defaultLogo = '';
 export const imgFmt = d => (String(d).startsWith('data:image/png') ? 'PNG' : 'JPEG');
 
 // Kop dokumen; mengembalikan posisi y berikutnya
 export function pdfHead(doc, title, sub = '') {
   const st = S.settings || {}; const W = doc.internal.pageSize.getWidth();
   let x = 14;
-  if (st.logo) { try { doc.addImage(st.logo, imgFmt(st.logo), 14, 9, 16, 16); x = 34; } catch { } }
+  const logo = st.logo || defaultLogo;
+  if (logo) { try { doc.addImage(logo, imgFmt(logo), 14, 9, 16, 16); x = 34; } catch { } }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(15, 27, 45);
   doc.text(st.name || 'Victoria Swimming Club', x, 16);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90, 105, 125);

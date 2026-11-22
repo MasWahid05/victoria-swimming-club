@@ -111,43 +111,51 @@ async function kategori(box) {
 }
 
 async function promo(box) {
-  const st = S.settings; const cats = st.categories || []; const tf = st.tariffs || {}; const bank = st.bank || {};
+  const st = S.settings; const cats = st.categories || []; const tf = st.tariffs || {}; const tr = st.tariffsResident || {}; const bank = st.bank || {};
   const pub = (await get('public', 'landing').catch(() => null)) || {};
   const pf = { ...DEFAULT_PROFILE, ...(pub.profile || {}) };
-  const desc = c => ((pf.programs || []).find(x => x.name === c) || {}).desc || DEFAULT_PROGRAM_DESC[c] || '';
-  const showPrice = c => { const x = (pf.programs || []).find(y => y.name === c); return x ? !!x.price : false; };
-  box.innerHTML = `<form id="tf" class="card form"><h2>Tarif & Pembayaran</h2><p class="muted small">Tarif bulanan per kategori dipakai otomatis saat mencatat pembayaran & pengingat WA.</p>
-    <div class="grid3">${cats.map(c => `<label class="f"><span>Tarif ${esc(c)} (Rp)</span><input type="number" min="0" step="5000" name="t_${esc(c)}" value="${esc(tf[c] || '')}"></label>`).join('')}</div>
+  const info = { ...DEFAULT_PROFILE.info, ...(pf.info || {}) };
+  const prog = c => (pf.programs || []).find(x => x.name === c) || DEFAULT_PROFILE.programs.find(x => x.name === c) || {};
+  box.innerHTML = `<form id="tf" class="card form"><h2>Tarif Bulanan & Rekening</h2><p class="muted small">Tarif dipilih otomatis sesuai status siswa (penghuni / non-penghuni Apartemen Victoria) saat mencatat pembayaran & pengingat WA.</p>
+    <div class="tblw"><table class="tbl"><thead><tr><th>Kategori</th><th>Penghuni (Rp)</th><th>Non-penghuni (Rp)</th></tr></thead><tbody>
+    ${cats.map(c => `<tr><td><b>${esc(c)}</b></td><td><input type="number" min="0" step="5000" name="r_${esc(c)}" value="${esc(tr[c] || '')}" aria-label="Tarif penghuni ${esc(c)}"></td><td><input type="number" min="0" step="5000" name="t_${esc(c)}" value="${esc(tf[c] || '')}" aria-label="Tarif non-penghuni ${esc(c)}"></td></tr>`).join('')}
+    </tbody></table></div>
     <div class="grid3"><label class="f"><span>Bank</span><input name="bname" value="${esc(bank.name || '')}"></label><label class="f"><span>No. rekening</span><input name="bnum" inputmode="numeric" value="${esc(bank.number || '')}"></label><label class="f"><span>Atas nama</span><input name="bholder" value="${esc(bank.holder || '')}"></label></div>
     <div><button class="btn pri" id="tsv">${ic('check')} Simpan Tarif</button></div></form>
   <form id="hf" class="card form" onsubmit="return false"><div class="card-h"><div><h2>Halaman Depan (Profil Klub)</h2><p class="muted small" style="margin:0">Nama, logo, warna, jadwal, dan daftar level diambil otomatis dari data aplikasi saat Anda menekan "Terbitkan".</p></div><a class="btn ghost sm" href="./" target="_blank" rel="noopener">${ic('external-link')} Lihat halaman depan</a></div>
-    <label class="f"><span>Kalimat sambutan</span><textarea name="tagline" rows="3">${esc(pf.tagline)}</textarea></label>
+    <label class="f"><span>Kalimat sambutan</span><textarea name="tagline" rows="2">${esc(pf.tagline)}</textarea></label>
     <div class="grid2">
       <label class="f"><span>No. WhatsApp admin *</span><input name="wa" required inputmode="tel" value="${esc(pf.wa)}" placeholder="08xxxxxxxxxx"></label>
-      <label class="f"><span>Instagram (opsional)</span><input name="instagram" value="${esc(pf.instagram)}" placeholder="@victoriaswimmingclub"></label>
-      <label class="f full"><span>Alamat / nama kolam</span><input name="address" value="${esc(pf.address)}"></label>
+      <label class="f"><span>Nama kontak WA</span><input name="waName" value="${esc(pf.waName)}"></label>
+      <label class="f"><span>Nama pelatih utama</span><input name="coachName" value="${esc(pf.coachName)}"></label>
+      <label class="f"><span>Instagram (opsional)</span><input name="instagram" value="${esc(pf.instagram)}" placeholder="@victoriaswimm"></label>
+      <label class="f full"><span>Alamat kolam renang</span><textarea name="address" rows="2">${esc(pf.address)}</textarea></label>
       <label class="f full"><span>Tautan Google Maps (opsional)</span><input name="mapsUrl" type="url" value="${esc(pf.mapsUrl)}" placeholder="https://maps.app.goo.gl/…"></label>
     </div>
+    <p class="sec-title">Informasi kelas</p>
+    <div class="grid2">${[['duration', 'Durasi'], ['frequency', 'Frekuensi'], ['days', 'Hari latihan'], ['session1', 'Sesi 1'], ['session2', 'Sesi 2'], ['ages', 'Usia'], ['levelText', 'Level']].map(([k, l]) => `<label class="f"><span>${l}</span><input data-info="${k}" value="${esc(info[k] || '')}"></label>`).join('')}</div>
     <p class="sec-title">Program kelas</p>
-    ${cats.map(c => `<fieldset class="form"><legend>Kelas ${esc(c)}</legend><label class="f"><span>Deskripsi</span><textarea data-desc="${esc(c)}" rows="2">${esc(desc(c))}</textarea></label>
-      <label class="check"><input type="checkbox" data-price="${esc(c)}" ${showPrice(c) ? 'checked' : ''}> Tampilkan tarif (${rp(tf[c] || 0)}/bulan)</label></fieldset>`).join('')}
+    ${cats.map(c => { const g = prog(c); return `<fieldset class="form"><legend>Kelas ${esc(c)}</legend><label class="f"><span>Isi kelas</span><input data-pax="${esc(c)}" value="${esc(g.pax || '')}" placeholder="Coach & 5 Siswa"></label><label class="f"><span>Deskripsi</span><textarea data-desc="${esc(c)}" rows="2">${esc(g.desc || DEFAULT_PROGRAM_DESC[c] || '')}</textarea></label></fieldset>`; }).join('')}
+    <label class="check"><input type="checkbox" name="showPrice" ${pf.hidePrice ? '' : 'checked'}> Tampilkan tarif penghuni & non-penghuni</label>
     <label class="check"><input type="checkbox" name="showSeat" ${pf.hideSeat ? '' : 'checked'}> Tampilkan sisa kuota tiap kelas di jadwal</label>
     <div><button class="btn pri" id="hsv">${ic('send')} Terbitkan ke Halaman Depan</button></div>
     ${pub.profile && pub.profile.updatedAt ? `<p class="muted small">Terakhir diterbitkan: ${new Date(pub.profile.updatedAt).toLocaleString('id-ID')}</p>` : '<p class="muted small">Belum pernah diterbitkan — halaman depan masih memakai isi bawaan.</p>'}
   </form>`;
   const f = $('#tf', box);
-  f.onsubmit = e => { e.preventDefault(); const v = fd(f); busy($('#tsv', box), async () => { await saveSettings({ tariffs: Object.fromEntries(cats.map(c => [c, +v['t_' + c] || 0])), bank: { name: v.bname, number: v.bnum, holder: v.bholder } }); toast('Tarif & rekening disimpan'); }); };
+  f.onsubmit = e => { e.preventDefault(); const v = fd(f); busy($('#tsv', box), async () => { await saveSettings({ tariffs: Object.fromEntries(cats.map(c => [c, +v['t_' + c] || 0])), tariffsResident: Object.fromEntries(cats.map(c => [c, +v['r_' + c] || 0])), bank: { name: v.bname, number: v.bnum, holder: v.bholder } }); toast('Tarif & rekening disimpan'); }); };
   $('#hsv', box).onclick = e => {
     const h = $('#hf', box); if (!h.reportValidity()) return;
-    const v = fd(h); const tariffs = S.settings.tariffs || {};
+    const v = fd(h); const T = S.settings.tariffs || {}, R = S.settings.tariffsResident || {};
     busy(e.currentTarget, async () => {
       const [classes, levels, students] = await Promise.all([list('classes'), list('levels'), list('students')]);
       const lv = id => (levels.find(l => l.id === id) || {}).name || '';
-      const showSeat = h.showSeat.checked;
+      const showSeat = h.showSeat.checked, showPrice = h.showPrice.checked;
       const profile = {
         name: S.settings.name || DEFAULT_PROFILE.name, logo: S.settings.logo || '', color: S.settings.color || '',
-        tagline: v.tagline.trim(), wa: v.wa.replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628'), instagram: v.instagram.trim(), address: v.address.trim(), mapsUrl: v.mapsUrl.trim(), hideSeat: !showSeat,
-        programs: cats.map(c => ({ name: c, desc: $(`[data-desc="${c}"]`, h).value.trim(), price: $(`[data-price="${c}"]`, h).checked ? (+tariffs[c] || 0) : 0 })),
+        tagline: v.tagline.trim(), wa: v.wa.replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628'), waName: v.waName.trim(), coachName: v.coachName.trim(),
+        instagram: v.instagram.trim(), address: v.address.trim(), mapsUrl: v.mapsUrl.trim(), hideSeat: !showSeat, hidePrice: !showPrice,
+        info: Object.fromEntries($$('[data-info]', h).map(i => [i.dataset.info, i.value.trim()])),
+        programs: cats.map(c => ({ name: c, pax: $(`[data-pax="${c}"]`, h).value.trim(), desc: $(`[data-desc="${c}"]`, h).value.trim(), priceResident: showPrice ? (+R[c] || 0) : 0, priceNon: showPrice ? (+T[c] || 0) : 0 })),
         schedule: classes.filter(c => c.status !== 'Selesai').map(c => ({ day: +c.day, start: c.start, end: c.end, name: c.name, category: c.category, level: lv(c.levelId), capacity: showSeat ? (+c.capacity || 0) : 0, filled: students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif').length })),
         levels: [...levels].sort(byOrder).map(l => ({ name: l.name, badge: l.badge || '' })),
         updatedAt: new Date().toISOString()

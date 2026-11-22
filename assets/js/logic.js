@@ -43,6 +43,9 @@ export function genSessions(startDate, day, n) {
   const out = []; for (let i = 0; i < (+n || 0); i++) { out.push(ymd(d)); d.setDate(d.getDate() + 7); }
   return out;
 }
+// Tarif bulanan siswa: penghuni apartemen memakai tarif khusus
+export const tariffOf = (s, st) => +(((s && s.resident ? st.tariffsResident : st.tariffs) || {})[s && s.category]) || 0;
+export const residentLabel = s => s && s.resident ? 'Penghuni' : 'Non-penghuni';
 export const fillTpl = (t, v) => (t || '').replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
 export const sortName = (a, b) => (a.name || '').localeCompare(b.name || '', 'id');
 export const timeSort = (a, b) => (a.day - b.day) || String(a.start).localeCompare(String(b.start));
@@ -62,7 +65,8 @@ export const DEFAULT_SETTINGS = {
   name: 'Victoria Swimming Club',
   address: '', phone: '', logo: '', color: '#0284c7',
   categories: ['Regular', 'Private', 'Khusus'],
-  tariffs: { Regular: 300000, Private: 600000, Khusus: 450000 },
+  tariffs: { Regular: 350000, Private: 450000, Khusus: 600000 },          // non-penghuni apartemen
+  tariffsResident: { Regular: 250000, Private: 350000, Khusus: 500000 },  // penghuni apartemen
   bank: { name: '', number: '', holder: '' },
   openingTpl: 'Assalamu\'alaikum / Selamat pagi, Bapak/Ibu {parent_name}.\n\nBerikut laporan perkembangan {student_name} minggu ini:',
   closingTpl: 'Terima kasih atas kepercayaan Bapak/Ibu kepada kami.\n\n_Laporan ini dikirim oleh {academy_name}. Untuk pertanyaan, hubungi admin atau pelatih anak Anda._',
@@ -73,21 +77,22 @@ export const DEFAULT_SETTINGS = {
 
 // Isi bawaan halaman depan (profil klub) — diubah dari Pengaturan → Halaman Depan
 export const DEFAULT_PROGRAM_DESC = {
-  Regular: 'Kelas kelompok kecil dengan siswa selevel. Cocok untuk anak yang baru mulai maupun yang ingin meningkatkan gaya.',
-  Private: 'Latihan 1–3 siswa dengan pendampingan intens dan jadwal lebih fleksibel. Progres lebih cepat.',
-  Khusus: 'Program khusus: persiapan lomba, terapi/kebutuhan khusus, atau kelas dewasa. Hubungi kami untuk detailnya.'
+  Regular: 'Belajar bersama dalam kelompok kecil siswa selevel. Seru, hemat, dan cocok untuk pemula maupun lanjutan.',
+  Private: 'Berdua bersama coach — pendampingan lebih intens, cocok untuk kakak-adik atau teman.',
+  Khusus: 'Satu siswa satu coach. Fokus penuh untuk yang takut air, dewasa, atau persiapan lomba.'
 };
+const PAX = { Regular: 'Coach & 5 Siswa', Private: 'Coach & 2 Siswa', Khusus: 'Coach & 1 Siswa' };
+const PRICE_R = { Regular: 250000, Private: 350000, Khusus: 500000 };
+const PRICE_N = { Regular: 350000, Private: 450000, Khusus: 600000 };
+const sesi = day => [{ day, start: '15:00', end: '16:00', name: 'Sesi 1', category: '', level: '', capacity: 0, filled: 0 }, { day, start: '16:15', end: '17:15', name: 'Sesi 2', category: '', level: '', capacity: 0, filled: 0 }];
 export const DEFAULT_PROFILE = {
   name: 'Victoria Swimming Club',
-  tagline: 'Belajar renang yang aman, menyenangkan, dan terukur — dari takut air sampai siap lomba, dengan kurikulum 7 level dan laporan perkembangan di setiap sesi.',
-  address: 'Victoria Square',
-  wa: '', instagram: '', mapsUrl: '', mapsEmbed: '', logo: '', color: '',
-  programs: ['Regular', 'Private', 'Khusus'].map(n => ({ name: n, desc: DEFAULT_PROGRAM_DESC[n], price: 0 })),
-  schedule: [
-    { day: 2, start: '15:00', end: '16:00', name: 'Regular N3', category: 'Regular', level: 'Level 1 — Adaptasi Air', capacity: 8, filled: 3 },
-    { day: 2, start: '16:00', end: '17:00', name: 'Regular N2', category: 'Regular', level: 'Level 1 — Adaptasi Air', capacity: 8, filled: 3 },
-    { day: 6, start: '07:30', end: '08:30', name: 'Private N1', category: 'Private', level: 'Level 1 — Adaptasi Air', capacity: 3, filled: 2 },
-    { day: 0, start: '16:00', end: '17:00', name: 'Regular N1', category: 'Regular', level: 'Level 1 — Adaptasi Air', capacity: 8, filled: 5 }
-  ],
+  tagline: 'Belajar berenang dengan aman, menyenangkan & profesional bersama Coach Syaifudin Wahid, M.Pd — di kolam renang Apartemen Victoria.',
+  address: 'Apartement Victoria, Jl. Gatot Subroto KM 3 No. 78, RT 004/001, Kel. Cimone, Kec. Karawaci, Kota Tangerang, Banten',
+  wa: '6282123919694', waName: 'Management Victoria Building Management', coachName: 'Syaifudin Wahid, M.Pd',
+  instagram: '', mapsUrl: '', mapsEmbed: '', logo: '', color: '',
+  info: { duration: '60 menit / sesi', frequency: '4x pertemuan dalam satu bulan', days: "Selasa, Jum'at, Sabtu & Minggu", session1: '15.00 – 16.00', session2: '16.15 – 17.15', ages: 'Anak-anak, remaja, dewasa', levelText: 'Pemula – Menengah – Lanjutan' },
+  programs: ['Regular', 'Private', 'Khusus'].map(n => ({ name: n, pax: PAX[n], desc: DEFAULT_PROGRAM_DESC[n], priceResident: PRICE_R[n], priceNon: PRICE_N[n] })),
+  schedule: [2, 5, 6, 0].flatMap(sesi),
   levels: [['Level 1 — Adaptasi Air', 'Water Safety Badge'], ['Level 2 — Kepercayaan Air', 'Water Confidence Badge'], ['Level 3 — Gaya Dasar', 'Basic Stroke Badge'], ['Level 4 — Pengembangan Gaya', 'Stroke Master Badge'], ['Level 5 — Teknik Lanjutan', 'Advanced Technique Badge'], ['Level 6 — Pra-Kompetisi', 'Pre-Competition Badge'], ['Level 7 — Kompetisi', 'Competition Champion Badge']].map(([name, badge]) => ({ name, badge }))
 };

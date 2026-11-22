@@ -31,7 +31,7 @@ async function listView(root) {
     $('#cnt', root).textContent = rows.length;
     $('#lst', root).innerHTML = rows.length ? rows.map(s => {
       const ready = isReady(s, levels);
-      return `<a class="item" href="#/students/${s.id}">${avatar(s.name)}<div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc(lvName(s))}</div><div class="s">${esc(clsName(s))}</div></div>
+      return `<a class="item" href="#/students/${s.id}">${avatar(s.name)}<div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc(lvName(s))}</div><div class="s">${esc(clsName(s))}${s.resident ? ' · Penghuni' : ''}</div></div>
       ${ready ? `<span class="badge warn">${ic('award')} Siap naik</span>` : (s.status && s.status !== 'Aktif') ? `<span class="badge ${s.status === 'Cuti' ? 'warn' : 'bad'}">${esc(s.status)}</span>` : ''}${ic('chevron-right', 'chev')}</a>`;
     }).join('') : empty(students.length ? 'Tidak ada siswa yang cocok' : 'Belum ada siswa. Tambahkan siswa pertama Anda.', 'users');
     paint();
@@ -52,6 +52,7 @@ function bulkAdd(classes, levels) {
     <div class="grid3">
       <label class="f"><span>Kategori</span>${sel('category', cats, cats[0])}</label>
       <label class="f"><span>Kelas</span>${sel('classId', [['', '— Tanpa kelas —'], ...classes.map(c => [c.id, c.name])], '')}</label>
+      <label class="check full"><input type="checkbox" name="resident"> Semua siswa ini penghuni Apartemen Victoria</label>
       <label class="f"><span>Level awal</span>${sel('levelId', [['', '— Ikuti level kelas —'], ...[...levels].sort(byOrder).map(l => [l.id, l.name])], '')}</label>
     </div></form>`,
     foot: `<button class="btn ghost" data-x>Batal</button><button class="btn pri" id="bs">${ic('check')} Simpan Semua</button>`
@@ -63,13 +64,13 @@ function bulkAdd(classes, levels) {
     const c = classes.find(x => x.id === v.classId);
     busy(e.currentTarget, async () => {
       for (const [name, parentName = '', parentPhone = ''] of rows) {
-        await add('students', { ...blank(), name, parentName, parentPhone, category: c ? c.category : v.category, classId: v.classId, levelId: v.levelId || (c ? c.levelId : '') });
+        await add('students', { ...blank(), name, parentName, parentPhone, resident: !!v.resident, category: c ? c.category : v.category, classId: v.classId, levelId: v.levelId || (c ? c.levelId : '') });
       }
       m.close(); toast(`${rows.length} siswa ditambahkan`); dispatchEvent(new HashChangeEvent('hashchange'));
     });
   };
 }
-const blank = () => ({ name: '', dob: '', gender: 'Laki-laki', program: 'Reguler', category: (S.settings.categories || ['Regular'])[0], classId: '', levelId: '', status: 'Aktif', parentName: '', relation: 'Ibu', parentPhone: '', parentEmail: '', emergencyName: '', emergencyPhone: '', medical: '', consent: false, photoConsent: false, notes: '', joinedAt: ymd(), skills: {}, levelHistory: [], createdAt: new Date().toISOString() });
+const blank = () => ({ name: '', dob: '', gender: 'Laki-laki', program: 'Reguler', category: (S.settings.categories || ['Regular'])[0], classId: '', levelId: '', status: 'Aktif', resident: false, parentName: '', relation: 'Ibu', parentPhone: '', parentEmail: '', emergencyName: '', emergencyPhone: '', medical: '', consent: false, photoConsent: false, notes: '', joinedAt: ymd(), skills: {}, levelHistory: [], createdAt: new Date().toISOString() });
 
 // ================= FORMULIR =================
 async function formView(root, id) {
@@ -90,6 +91,7 @@ async function formView(root, id) {
       <label class="f"><span>Level</span>${sel('levelId', [['', 'Belum ada level'], ...lvls.map(l => [l.id, l.name])], s.levelId)}</label>
       <label class="f"><span>Status</span>${sel('status', ['Aktif', 'Cuti', 'Berhenti'], s.status)}</label>
       <label class="f"><span>Tanggal Bergabung</span><input type="date" name="joinedAt" value="${esc(s.joinedAt)}"></label>
+      <label class="check full"><input type="checkbox" name="resident" ${s.resident ? 'checked' : ''}> Penghuni Apartemen Victoria (tarif penghuni)</label>
     </div></fieldset>
     <fieldset class="card"><legend>Data Orang Tua / Wali</legend><div class="grid2">
       <label class="f"><span>Nama Orang Tua *</span><input name="parentName" required value="${esc(s.parentName)}"></label>
@@ -113,7 +115,7 @@ async function formView(root, id) {
   f.classId.onchange = () => { const c = classes.find(x => x.id === f.classId.value); if (c) { f.category.value = c.category; if (!f.levelId.value) f.levelId.value = c.levelId || ''; } };
   f.onsubmit = e => {
     e.preventDefault();
-    const v = fd(f); v.consent = f.consent.checked; v.photoConsent = f.photoConsent.checked;
+    const v = fd(f); v.consent = f.consent.checked; v.photoConsent = f.photoConsent.checked; v.resident = f.resident.checked;
     busy($('#sv', root), async () => {
       if (id) {
         await update('students', id, v);
@@ -167,6 +169,7 @@ async function detailView(root, id) {
     <div><small>Orang Tua</small><b>${esc(s.parentName || '-')} ${s.relation ? `(${esc(s.relation)})` : ''}</b></div>
     <div><small>Telepon Orang Tua</small><b>${s.parentPhone ? `<a href="${waLink(s.parentPhone, '')}" target="_blank" rel="noopener">${esc(s.parentPhone)}</a>` : '-'}</b></div>
     <div><small>Bergabung</small><b>${tglS(s.joinedAt)}</b></div>
+    <div><small>Status Hunian</small><b>${s.resident ? 'Penghuni Apartemen' : 'Non-penghuni'}</b></div>
     <div><small>Pelatih</small><b>${esc((c && c.coach) || '-')}</b></div>
     <div><small>Jadwal</small><b>${c ? `${DAYS[c.day]}, ${esc(c.start)}–${esc(c.end)}` : '-'}</b></div>
     ${staff ? `<div><small>Kontak Darurat</small><b>${esc(s.emergencyName || '-')} ${esc(s.emergencyPhone || '')}</b></div>` : ''}

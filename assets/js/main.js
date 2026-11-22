@@ -45,7 +45,7 @@ function render() {
 function renderLogin(app, mode = 'login') {
   const st = S.settings || {};
   app.innerHTML = `<div class="auth"><div class="auth-card">
-    <a href="./" class="auth-logo">${st.logo ? `<img src="${st.logo}" alt="">` : ic('waves')}</a>
+    <a href="./" class="auth-logo"><img src="${st.logo || 'assets/img/icon-256.png'}" alt="" style="background:#fff"></a>
     <h1>${mode === 'login' ? 'Selamat Datang' : 'Buat Akun'}</h1>
     <p class="muted">${mode === 'login' ? 'Masuk ke akun Anda' : 'Daftar sebagai pelatih atau orang tua siswa'}</p>
     ${DEMO ? `<div class="note">${ic('flask-conical')}<div><b>Mode Demo</b> — Firebase belum disambungkan. Coba aplikasinya dengan data contoh:</div></div>
@@ -100,6 +100,7 @@ async function renderPending(app) {
       <label class="f"><span>Nama orang tua *</span><input name="parentName" required value="${esc(S.profile.name)}"></label>
       <label class="f"><span>No. WhatsApp *</span><input name="phone" required inputmode="tel" placeholder="08xxxxxxxxxx"></label>
       <label class="f"><span>Program</span>${sel('category', cats, cats[0])}</label>
+      <label class="check full"><input type="checkbox" name="resident"> Saya penghuni Apartemen Victoria</label>
       <label class="f full"><span>Pilih kelas</span>${sel('classId', [['', '— Belum tahu / pilih nanti —'], ...classes.map(c => [c.id, `${c.name} (${c.category})`])], '')}</label>
       <button class="btn pri full" id="rb">Kirim Pendaftaran</button>
     </form>
@@ -113,7 +114,7 @@ async function renderPending(app) {
   if (rf) rf.onsubmit = e => {
     e.preventDefault(); const v = Object.fromEntries(new FormData(rf)); const c = classes.find(x => x.id === v.classId);
     busy($('#rb'), async () => {
-      await add('registrations', { ...v, uid: S.user.uid, email: S.profile.email, className: c ? c.name : '', status: 'menunggu', createdAt: new Date().toISOString() });
+      await add('registrations', { ...v, resident: !!v.resident, uid: S.user.uid, email: S.profile.email, className: c ? c.name : '', status: 'menunggu', createdAt: new Date().toISOString() });
       toast('Pendaftaran terkirim'); renderPending(app);
     });
   };
@@ -123,7 +124,7 @@ async function renderPending(app) {
 function renderShell(app) {
   const st = S.settings || {}; const items = navFor(); const p = S.profile;
   const bottom = role() === 'parent' ? items : items.filter(n => ['dashboard', 'students', 'curriculum', 'schedule'].includes(n.p));
-  const brand = `<a class="brand" href="#/dashboard">${st.logo ? `<img src="${st.logo}" alt="">` : `<span class="brand-ic">${ic('waves')}</span>`}<span>${esc(st.name || 'Victoria Swimming Club')}</span></a>`;
+  const brand = `<a class="brand" href="#/dashboard">${st.logo ? `<img src="${st.logo}" alt="">` : `<img src="assets/img/icon-256.png" alt="" style="background:#fff">`}<span>${esc(st.name || 'Victoria Swimming Club')}</span></a>`;
   app.innerHTML = `<div class="shell">
     <aside class="side">${brand}
       <nav class="side-nav" aria-label="Menu utama">${items.map(n => `<a href="#/${n.p}" data-p="${n.p}">${ic(n.i)}<span>${label(n)}</span></a>`).join('')}</nav>
