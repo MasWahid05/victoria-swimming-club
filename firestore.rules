@@ -78,7 +78,13 @@ service cloud.firestore {
       allow delete: if admin();
     }
     match /registrations/{id} {
-      allow create: if signed() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'menunggu';
+      // Formulir web: siapa pun boleh mendaftar (tanpa akun), dengan isian yang dibatasi
+      allow create: if request.resource.data.status == 'menunggu'
+        && request.resource.data.keys().hasOnly(['studentName', 'dob', 'parentName', 'phone', 'resident', 'category', 'days', 'session', 'ability', 'medical', 'source', 'status', 'createdAt', 'uid', 'email', 'classId', 'className'])
+        && request.resource.data.studentName is string && request.resource.data.studentName.size() > 0 && request.resource.data.studentName.size() <= 80
+        && request.resource.data.parentName is string && request.resource.data.parentName.size() <= 80
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+        && (!('uid' in request.resource.data) || (signed() && request.resource.data.uid == request.auth.uid));
       allow read: if admin() || (signed() && resource.data.uid == request.auth.uid);
       allow update, delete: if admin();
     }

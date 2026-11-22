@@ -1,6 +1,6 @@
-import { list, get, update } from '../data.js';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, bar, ymd, DAYS, confirmDlg } from '../ui.js';
-import { levelOf, progress, isReady, promotionPatch, sortName } from '../logic.js';
+import { list, get, update } from '../data.js?v=20261122c';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, bar, ymd, DAYS, confirmDlg } from '../ui.js?v=20261122c';
+import { levelOf, progress, isReady, promotionPatch, sortName } from '../logic.js?v=20261122c';
 
 // Penilaian cepat di tepi kolam: pilih kompetensi → ketuk siswa yang lulus
 export default async function render(root, [classId]) {

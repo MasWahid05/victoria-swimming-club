@@ -1,23 +1,23 @@
 // Kerangka aplikasi: login, menu, router
-import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, add, list, refreshProfile } from './data.js';
-import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js';
+import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, add, list, refreshProfile } from './data.js?v=20261122c';
+import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261122c';
 
+// Menu utama dibuat sesedikit mungkin: 4 tombol + "Lainnya"
 const NAV = [
-  { p: 'dashboard', l: 'Dashboard', i: 'layout-grid', r: 'all' },
-  { p: 'students', l: 'Siswa', i: 'users', r: 'staff' },
-  { p: 'curriculum', l: 'Kurikulum', i: 'graduation-cap', r: 'staff' },
-  { p: 'schedule', l: 'Jadwal', i: 'calendar-days', r: 'staff' },
+  { p: 'dashboard', l: 'Beranda', i: 'house', r: 'all', main: true },
+  { p: 'students', l: 'Siswa', i: 'users', r: 'staff', main: true },
+  { p: 'schedule', l: 'Jadwal', i: 'calendar-days', r: 'staff', main: true },
+  { p: 'finance', l: 'Keuangan', i: 'wallet', r: 'admin', main: true },
+  { p: 'laporan', l: 'Laporan', i: 'file-text', r: 'all', main: 'coach' },
   { p: 'attendance', l: 'Rekap Absen', i: 'clipboard-check', r: 'staff' },
-  { p: 'coaches', l: 'Pelatih', i: 'user-cog', r: 'admin' },
-  { p: 'pending', l: 'Persetujuan Akses', i: 'user-check', r: 'admin' },
-  { p: 'laporan', l: 'Laporan', i: 'file-text', r: 'all' },
-  { p: 'stats', l: 'Statistik', i: 'chart-column', r: 'staff' },
-  { p: 'finance', l: 'Keuangan', i: 'wallet', r: 'admin' },
-  { p: 'invoice', l: 'Invoice Honor', i: 'receipt', r: 'staff' },
+  { p: 'curriculum', l: 'Kurikulum', i: 'graduation-cap', r: 'staff' },
   { p: 'announcements', l: 'Pengumuman', i: 'megaphone', r: 'all' },
+  { p: 'invoice', l: 'Invoice Honor', i: 'receipt', r: 'staff' },
+  { p: 'coaches', l: 'Tim Pelatih', i: 'user-cog', r: 'admin' },
   { p: 'settings', l: 'Pengaturan', i: 'settings', r: 'all' }
 ];
-const EXTRA = { assess: 'staff', child: 'all' };
+const EXTRA = { assess: 'staff', child: 'all', sesi: 'staff', pending: 'admin', stats: 'staff' };
+const isMain = n => n.main === true || (n.main === 'coach' && !isAdmin());
 const MODULE = { child: 'students' };
 const can = r => r === 'all' || (r === 'staff' && isStaff()) || (r === 'admin' && isAdmin());
 const navFor = () => NAV.filter(n => can(n.r) && !(role() === 'parent' && ['dashboard', 'laporan', 'announcements', 'settings'].indexOf(n.p) < 0));
@@ -123,11 +123,12 @@ async function renderPending(app) {
 // ---------- KERANGKA ----------
 function renderShell(app) {
   const st = S.settings || {}; const items = navFor(); const p = S.profile;
-  const bottom = role() === 'parent' ? items : items.filter(n => ['dashboard', 'students', 'curriculum', 'schedule'].includes(n.p));
+  const bottom = role() === 'parent' ? items : items.filter(isMain);
   const brand = `<a class="brand" href="#/dashboard">${st.logo ? `<img src="${st.logo}" alt="">` : `<img src="assets/img/icon-256.png" alt="" style="background:#fff">`}<span>${esc(st.name || 'Victoria Swimming Club')}</span></a>`;
   app.innerHTML = `<div class="shell">
     <aside class="side">${brand}
-      <nav class="side-nav" aria-label="Menu utama">${items.map(n => `<a href="#/${n.p}" data-p="${n.p}">${ic(n.i)}<span>${label(n)}</span></a>`).join('')}</nav>
+      <nav class="side-nav" aria-label="Menu utama">${bottom.map(n => `<a href="#/${n.p}" data-p="${n.p}">${ic(n.i)}<span>${label(n)}</span></a>`).join('')}
+        ${role() !== 'parent' ? `<p class="side-sec">Lainnya</p>${items.filter(n => !bottom.includes(n)).map(n => `<a href="#/${n.p}" data-p="${n.p}">${ic(n.i)}<span>${label(n)}</span></a>`).join('')}` : ''}</nav>
       <div class="side-user">${avatar(p.name)}<div><b>${esc(p.name)}</b><small>${ROLE_LABEL[p.role]}</small></div><button class="icon-btn" id="lo1" title="Keluar" aria-label="Keluar">${ic('log-out')}</button></div>
     </aside>
     <div class="mainwrap">
@@ -159,14 +160,16 @@ async function route() {
   if (!S.profile || role() === 'pending' || !$('#main')) return;
   const parts = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/').filter(Boolean);
   const page = parts[0] || 'dashboard';
+  if (page === 'pending') { location.hash = '#/students/pendaftar'; return; }
+  if (page === 'stats') { location.hash = '#/dashboard'; return; }
   const nav = NAV.find(n => n.p === page);
   const r = nav ? nav.r : EXTRA[page];
   if (!r || !can(r)) { location.hash = '#/dashboard'; return; }
-  $$('.side-nav a, .bnav a').forEach(a => a.classList.toggle('on', a.dataset.p === page || (page === 'assess' && a.dataset.p === 'schedule') || (page === 'child' && a.dataset.p === 'dashboard')));
+  $$('.side-nav a, .bnav a').forEach(a => a.classList.toggle('on', a.dataset.p === page || (['assess', 'sesi'].includes(page) && a.dataset.p === 'schedule') || (page === 'pending' && a.dataset.p === 'students') || (page === 'child' && a.dataset.p === 'dashboard')));
   const main = $('#main'); const my = ++ticket;
   main.innerHTML = '<div class="loading"><span class="spin"></span></div>';
   try {
-    const mod = await import(`./pages/${MODULE[page] || page}.js`);
+    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261122c`);
     if (my !== ticket) return;
     const box = document.createElement('div'); box.className = 'page';
     await mod.default(box, parts.slice(1), { rerender: () => route() });

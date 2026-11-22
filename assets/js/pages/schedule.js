@@ -1,7 +1,7 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js';
-import { byOrder, genSessions, timeSort, sortName, ST } from '../logic.js';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261122c';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261122c';
+import { byOrder, genSessions, timeSort, sortName, ST } from '../logic.js?v=20261122c';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261122c';
 
 export default async function render(root) {
   const [classes, students, levels, att] = await Promise.all([list('classes'), list('students'), list('levels'), list('attendance')]);
@@ -30,11 +30,10 @@ export default async function render(root) {
         <span class="badge ${c.status === 'Selesai' ? '' : full ? 'warn' : 'ok'}">${c.status === 'Selesai' ? 'Selesai' : full ? 'Penuh' : 'Tersedia'}</span></div>
         ${show.length ? `<div class="dates">${show.map(d => `<span class="${d < today ? 'past' : d === dates[nextI] ? 'next' : ''}">${tglP(d)}</span>`).join('')}</div>` : ''}
         <div class="row-between small muted"><span>${ic('map-pin')} ${esc(c.location || '-')} · Lane ${esc(c.lane || '-')}</span><span><b style="color:var(--txt)">${n}/${esc(c.capacity || '-')}</b> siswa · sesi ${done}/${dates.length || c.totalSessions || '-'}</span></div>
-        <div class="cls-act">
-          <button class="btn ghost sm" data-a="edit" data-id="${c.id}" title="Status & detail kelas">${ic('settings-2')}<span>Status</span></button>
-          <button class="btn ghost sm" data-a="mem" data-id="${c.id}" title="Atur siswa">${ic('users')}<span>Siswa</span></button>
-          <a class="btn ghost sm" href="#/assess/${c.id}" title="Penilaian skill">${ic('list-checks')}<span>Penilaian</span></a>
-          <button class="btn soft sm" data-a="att" data-id="${c.id}" title="Absensi">${ic('clipboard-check')}<span>Absen</span></button>
+        <div class="cls-act3">
+          <a class="btn pri sm" href="#/sesi/${c.id}/${+c.day === new Date().getDay() ? today : ([...dates].reverse().find(d => d <= today) || today)}" title="Absen, nilai & laporan">${ic('play')}<span>Mulai Sesi</span></a>
+          <button class="btn ghost sm" data-a="mem" data-id="${c.id}" title="Atur siswa di kelas ini">${ic('users')}<span>Siswa</span></button>
+          <button class="btn ghost sm" data-a="edit" data-id="${c.id}" title="Ubah kelas">${ic('pencil')}<span>Ubah</span></button>
         </div></article>`;
     }
     $('#cl', root).innerHTML = html + '</div>'; paint();
@@ -65,27 +64,45 @@ export default async function render(root) {
 
 export function classForm(c, levels, done) {
   const cats = S.settings.categories || [];
-  const v = c || { name: '', category: cats[0], day: 1, start: '15:00', end: '16:00', levelId: '', coach: S.profile.name, location: '', lane: '', capacity: 8, startDate: ymd(), totalSessions: 8, status: 'Berjalan', sessionDates: [] };
+  const CAP = { Regular: 5, Private: 2, Khusus: 1 };
+  const lv1 = ([...levels].sort(byOrder)[0] || {}).id || '';
+  const v = c || { name: '', category: cats[0], day: 2, start: '15:00', end: '16:00', levelId: lv1, coach: S.profile.name, location: 'Kolam Apartemen Victoria', lane: '', capacity: CAP[cats[0]] || 5, startDate: ymd(), totalSessions: 4, status: 'Berjalan', sessionDates: [] };
   const m = modal({
-    title: c ? 'Detail & Status Kelas' : 'Tambah Kelas', wide: true, body: `<form id="cf" class="form grid2">
-    <label class="f"><span>Nama kelas *</span><input name="name" required value="${esc(v.name)}" placeholder="Regular N1"></label>
-    <label class="f"><span>Kategori</span>${sel('category', cats, v.category)}</label>
-    <label class="f"><span>Hari</span>${sel('day', [1, 2, 3, 4, 5, 6, 0].map(d => [d, DAYS[d]]), v.day)}</label>
-    <div class="grid2"><label class="f"><span>Mulai</span><input type="time" name="start" required value="${esc(v.start)}"></label><label class="f"><span>Selesai</span><input type="time" name="end" required value="${esc(v.end)}"></label></div>
-    <label class="f"><span>Level</span>${sel('levelId', [['', '— Pilih level —'], ...[...levels].sort(byOrder).map(l => [l.id, l.name])], v.levelId)}</label>
-    <label class="f"><span>Pelatih</span><input name="coach" value="${esc(v.coach)}"></label>
-    <label class="f"><span>Lokasi kolam</span><input name="location" value="${esc(v.location)}"></label>
-    <div class="grid2"><label class="f"><span>Lane</span><input name="lane" value="${esc(v.lane)}"></label><label class="f"><span>Kuota</span><input type="number" min="1" name="capacity" value="${esc(v.capacity)}"></label></div>
-    <label class="f"><span>Tanggal mulai</span><input type="date" name="startDate" value="${esc(v.startDate)}"></label>
-    <label class="f"><span>Jumlah sesi (1 paket)</span><input type="number" min="1" max="60" name="totalSessions" value="${esc(v.totalSessions)}"></label>
-    <label class="f full"><span>Status</span>${sel('status', ['Berjalan', 'Selesai'], v.status)}</label>
-    <div class="full"><span class="f"><span>Tanggal sesi (otomatis setiap minggu — bisa diubah, satu tanggal per baris)</span></span><textarea name="dates" rows="4" style="margin-top:.3rem">${(v.sessionDates || []).join('\n')}</textarea>
-    <button type="button" class="btn soft sm" id="gen" style="margin-top:.4rem">${ic('refresh-cw')} Buat ulang dari tanggal mulai</button></div>
+    title: c ? 'Ubah Kelas' : 'Tambah Kelas', wide: true, body: `<form id="cf" class="form">
+    <div class="grid2">
+      <label class="f"><span>Kategori</span>${sel('category', cats, v.category)}</label>
+      <label class="f"><span>Hari</span>${sel('day', [2, 5, 6, 0, 1, 3, 4].map(d => [d, DAYS[d]]), v.day)}</label>
+    </div>
+    <div><span class="f"><span>Waktu</span></span><div class="chipset" id="ses" style="margin-top:.35rem"><button type="button" data-s="15:00|16:00">Sesi 1 · 15.00–16.00</button><button type="button" data-s="16:15|17:15">Sesi 2 · 16.15–17.15</button></div>
+      <div class="grid2" style="margin-top:.5rem"><label class="f"><span>Mulai</span><input type="time" name="start" required value="${esc(v.start)}"></label><label class="f"><span>Selesai</span><input type="time" name="end" required value="${esc(v.end)}"></label></div></div>
+    <div class="grid2">
+      <label class="f"><span>Nama kelas *</span><input name="name" required value="${esc(v.name)}" placeholder="otomatis"></label>
+      <label class="f"><span>Kuota siswa</span><input type="number" min="1" name="capacity" value="${esc(v.capacity)}"></label>
+      <label class="f"><span>Level</span>${sel('levelId', [['', '— Campuran / belum —'], ...[...levels].sort(byOrder).map(l => [l.id, l.name])], v.levelId)}</label>
+      <label class="f"><span>Pelatih</span><input name="coach" value="${esc(v.coach)}"></label>
+    </div>
+    <details><summary style="cursor:pointer;font-weight:700;color:var(--mut)">Pengaturan lanjutan</summary><div class="grid2" style="margin-top:.7rem">
+      <label class="f"><span>Lokasi</span><input name="location" value="${esc(v.location)}"></label>
+      <label class="f"><span>Lane</span><input name="lane" value="${esc(v.lane)}"></label>
+      <label class="f"><span>Mulai tanggal</span><input type="date" name="startDate" value="${esc(v.startDate)}"></label>
+      <label class="f"><span>Sesi per paket</span><input type="number" min="1" max="60" name="totalSessions" value="${esc(v.totalSessions)}"></label>
+      <label class="f full"><span>Status</span>${sel('status', ['Berjalan', 'Selesai'], v.status)}</label>
+      <div class="full"><span class="f"><span>Tanggal sesi (otomatis tiap minggu, satu per baris)</span></span><textarea name="dates" rows="3" style="margin-top:.3rem">${(v.sessionDates || []).join('\n')}</textarea>
+      <button type="button" class="btn soft sm" id="gen" style="margin-top:.4rem">${ic('refresh-cw')} Buat ulang</button></div>
+    </div></details>
     </form>`,
     foot: `${c && isAdmin() ? `<button class="btn ghost" id="cd" style="color:var(--bad);margin-right:auto">${ic('trash-2')} Hapus</button>` : ''}<button class="btn ghost" data-x>Batal</button><button class="btn pri" id="cs">${ic('check')} Simpan</button>`
   });
   const f = $('#cf', m.el);
   const gen = () => { f.dates.value = genSessions(f.startDate.value, f.day.value, f.totalSessions.value).join('\n'); };
+  let autoName = !c;
+  const nameIt = () => { if (autoName) f.name.value = `${f.category.value} ${DAYS[+f.day.value]} Sesi ${f.start.value >= '16:00' ? 2 : 1}`; };
+  const markSes = () => $$('#ses button', m.el).forEach(b => b.classList.toggle('on', b.dataset.s === `${f.start.value}|${f.end.value}`));
+  $('#ses', m.el).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; [f.start.value, f.end.value] = b.dataset.s.split('|'); markSes(); nameIt(); };
+  f.name.oninput = () => { autoName = false; };
+  f.category.addEventListener('change', () => { if (!c) f.capacity.value = CAP[f.category.value] || f.capacity.value; nameIt(); });
+  f.day.addEventListener('change', nameIt); f.start.addEventListener('change', () => { markSes(); nameIt(); });
+  markSes(); nameIt();
   if (!c) gen();
   $('#gen', m.el).onclick = gen;
   ['day', 'startDate', 'totalSessions'].forEach(n => f[n].addEventListener('change', () => { if (!c) gen(); }));

@@ -1,5 +1,5 @@
-import { S, list, add, update, remove, isAdmin, isStaff, role } from '../data.js';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, modal, confirmDlg, tgl, ymd, copyText } from '../ui.js';
+import { S, list, add, update, remove, isAdmin, isStaff, role } from '../data.js?v=20261122c';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, modal, confirmDlg, tgl, ymd, copyText } from '../ui.js?v=20261122c';
 
 export default async function render(root) {
   const all = await list('announcements');

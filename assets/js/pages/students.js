@@ -1,10 +1,15 @@
-import { S, list, get, add, update, set, remove, isStaff, isAdmin, role } from '../data.js';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, sel, fd, bar, tgl, tglS, ymd, DAYS, rp, waLink } from '../ui.js';
-import { levelOf, progress, isReady, promotionPatch, attTally, byOrder, sortName, ST } from '../logic.js';
+import { S, list, get, add, update, set, remove, isStaff, isAdmin, role } from '../data.js?v=20261122c';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, sel, fd, bar, tgl, tglS, ymd, DAYS, rp, waLink } from '../ui.js?v=20261122c';
+import { levelOf, progress, isReady, promotionPatch, attTally, byOrder, sortName, ST } from '../logic.js?v=20261122c';
 
 export default async function (root, params) {
   const [a, b] = params;
-  if (!a) return listView(root);
+  if (!a || a === 'pendaftar') {
+    const regs = isAdmin() ? await list('registrations', [['status', '==', 'menunggu']]).catch(() => []) : [];
+    const tabs = isAdmin() ? `<div class="tabs" role="tablist"><a role="tab" href="#/students" class="${!a ? 'on' : ''}">${ic('users')} Siswa</a><a role="tab" href="#/students/pendaftar" class="${a ? 'on' : ''}">${ic('user-plus')} Pendaftar baru${regs.length ? ` <span class="badge warn">${regs.length}</span>` : ''}</a></div>` : '';
+    if (a) { root.innerHTML = pageHead('Siswa', 'Terima pendaftar → otomatis jadi siswa & dapat pesan WA') + tabs + '<div id="pb"></div>'; await (await import('./pending.js?v=20261122c')).default($('#pb', root)); return; }
+    await listView(root); root.insertAdjacentHTML('afterbegin', ''); const h = $('.page-head', root); if (h && tabs) h.insertAdjacentHTML('afterend', tabs); return;
+  }
   if (a === 'new') return formView(root, null);
   if (b === 'edit') return formView(root, a);
   return detailView(root, a);
@@ -81,41 +86,37 @@ async function formView(root, id) {
   const lvls = [...levels].sort(byOrder);
   root.innerHTML = `<a href="#/students${id ? '/' + id : ''}" class="small">${ic('arrow-left')} Kembali</a>` + pageHead(id ? 'Edit Siswa' : 'Tambah Siswa Baru') + `
   <form id="sf" class="stack">
-    <fieldset class="card"><legend>Data Pribadi</legend><div class="grid2">
-      <label class="f full"><span>Nama Lengkap *</span><input name="name" required value="${esc(s.name)}"></label>
-      <label class="f"><span>Tanggal Lahir</span><input type="date" name="dob" value="${esc(s.dob)}"></label>
-      <label class="f"><span>Jenis Kelamin</span>${sel('gender', ['Laki-laki', 'Perempuan'], s.gender)}</label>
-      <label class="f"><span>Program</span>${sel('program', ['Reguler', 'Privat', 'Semi Privat', 'Kompetisi'], s.program)}</label>
-      <label class="f"><span>Kategori Kelas</span>${sel('category', cats, s.category)}</label>
-      <label class="f"><span>Kelas</span>${sel('classId', [['', '— Belum ada kelas —'], ...classes.map(c => [c.id, `${c.name} (${DAYS[c.day]} ${c.start})`])], s.classId)}</label>
-      <label class="f"><span>Level</span>${sel('levelId', [['', 'Belum ada level'], ...lvls.map(l => [l.id, l.name])], s.levelId)}</label>
-      <label class="f"><span>Status</span>${sel('status', ['Aktif', 'Cuti', 'Berhenti'], s.status)}</label>
-      <label class="f"><span>Tanggal Bergabung</span><input type="date" name="joinedAt" value="${esc(s.joinedAt)}"></label>
+    <fieldset class="card"><legend>Data wajib</legend><div class="grid2">
+      <label class="f full"><span>Nama siswa *</span><input name="name" required value="${esc(s.name)}"></label>
+      <label class="f"><span>Nama orang tua / wali *</span><input name="parentName" required value="${esc(s.parentName)}"></label>
+      <label class="f"><span>No. WhatsApp *</span><input name="parentPhone" required inputmode="tel" value="${esc(s.parentPhone)}" placeholder="08xxxxxxxxxx"></label>
+      <label class="f full"><span>Kelas</span>${sel('classId', [['', '— Pilih kelas (bisa nanti) —'], ...classes.map(c => [c.id, `${c.name} · ${DAYS[c.day]} ${c.start} · ${c.category}`])], s.classId)}</label>
       <label class="check full"><input type="checkbox" name="resident" ${s.resident ? 'checked' : ''}> Penghuni Apartemen Victoria (tarif penghuni)</label>
     </div></fieldset>
-    <fieldset class="card"><legend>Data Orang Tua / Wali</legend><div class="grid2">
-      <label class="f"><span>Nama Orang Tua *</span><input name="parentName" required value="${esc(s.parentName)}"></label>
-      <label class="f"><span>Hubungan</span>${sel('relation', ['Ayah', 'Ibu', 'Wali', 'Lainnya'], s.relation)}</label>
-      <label class="f"><span>No. Telepon / WA Orang Tua *</span><input name="parentPhone" required inputmode="tel" value="${esc(s.parentPhone)}" placeholder="08xxxxxxxxxx"></label>
-      <label class="f"><span>Email Orang Tua</span><input type="email" name="parentEmail" value="${esc(s.parentEmail)}"></label>
-    </div></fieldset>
-    <fieldset class="card"><legend>Kontak Darurat & Kesehatan</legend><div class="grid2">
-      <label class="f"><span>Nama Kontak Darurat</span><input name="emergencyName" value="${esc(s.emergencyName)}"></label>
-      <label class="f"><span>No. Telepon Darurat</span><input name="emergencyPhone" inputmode="tel" value="${esc(s.emergencyPhone)}"></label>
-      <label class="f full"><span>Catatan Medis / Keselamatan</span><textarea name="medical" rows="2" placeholder="Alergi, asma, riwayat kejang, dll.">${esc(s.medical)}</textarea></label>
-    </div></fieldset>
-    <fieldset class="card"><legend>Persetujuan</legend>
-      <label class="check"><input type="checkbox" name="consent" ${s.consent ? 'checked' : ''}> Persetujuan orang tua untuk mengikuti latihan</label>
-      <label class="check"><input type="checkbox" name="photoConsent" ${s.photoConsent ? 'checked' : ''}> Izin penggunaan foto/video kegiatan</label>
-      <label class="f" style="margin-top:.6rem"><span>Catatan Tambahan</span><textarea name="notes" rows="2">${esc(s.notes)}</textarea></label>
-    </fieldset>
-    <div class="row gap"><button class="btn pri" id="sv">${ic('check')} ${id ? 'Simpan Perubahan' : 'Tambah Siswa'}</button><a class="btn ghost" href="#/students${id ? '/' + id : ''}">Batal</a></div>
+    <details class="card" ${id ? 'open' : ''}><summary style="cursor:pointer;font-weight:700">Data tambahan (opsional)</summary><div class="grid2" style="margin-top:.8rem">
+      <label class="f"><span>Tanggal lahir</span><input type="date" name="dob" value="${esc(s.dob)}"></label>
+      <label class="f"><span>Jenis kelamin</span>${sel('gender', ['Laki-laki', 'Perempuan'], s.gender)}</label>
+      <label class="f"><span>Kategori kelas</span>${sel('category', cats, s.category)}</label>
+      <label class="f"><span>Level</span>${sel('levelId', [['', 'Ikuti level kelas'], ...lvls.map(l => [l.id, l.name])], s.levelId)}</label>
+      <label class="f"><span>Status</span>${sel('status', ['Aktif', 'Cuti', 'Berhenti'], s.status)}</label>
+      <label class="f"><span>Tanggal bergabung</span><input type="date" name="joinedAt" value="${esc(s.joinedAt)}"></label>
+      <label class="f"><span>Hubungan</span>${sel('relation', ['Ayah', 'Ibu', 'Wali', 'Diri sendiri', 'Lainnya'], s.relation)}</label>
+      <label class="f"><span>Email orang tua (untuk portal)</span><input type="email" name="parentEmail" value="${esc(s.parentEmail)}"></label>
+      <label class="f"><span>Kontak darurat</span><input name="emergencyName" value="${esc(s.emergencyName)}" placeholder="Nama"></label>
+      <label class="f"><span>No. darurat</span><input name="emergencyPhone" inputmode="tel" value="${esc(s.emergencyPhone)}"></label>
+      <label class="f full"><span>Catatan kesehatan</span><textarea name="medical" rows="2" placeholder="Alergi, asma, dll.">${esc(s.medical)}</textarea></label>
+      <label class="check full"><input type="checkbox" name="photoConsent" ${s.photoConsent ? 'checked' : ''}> Boleh difoto untuk laporan/kegiatan</label>
+      <label class="f full"><span>Catatan</span><textarea name="notes" rows="2">${esc(s.notes)}</textarea></label>
+    </div></details>
+    <input type="hidden" name="program" value="${esc(s.program || 'Reguler')}">
+    <div class="savebar"><button class="btn pri" id="sv">${ic('check')} ${id ? 'Simpan Perubahan' : 'Tambah Siswa'}</button></div>
   </form>`;
   const f = $('#sf', root);
   f.classId.onchange = () => { const c = classes.find(x => x.id === f.classId.value); if (c) { f.category.value = c.category; if (!f.levelId.value) f.levelId.value = c.levelId || ''; } };
+  f.addEventListener('submit', () => { const c = classes.find(x => x.id === f.classId.value); if (c) { f.category.value = c.category; if (!f.levelId.value) f.levelId.value = c.levelId || ''; } }, true);
   f.onsubmit = e => {
     e.preventDefault();
-    const v = fd(f); v.consent = f.consent.checked; v.photoConsent = f.photoConsent.checked; v.resident = f.resident.checked;
+    const v = fd(f); v.consent = true; v.photoConsent = f.photoConsent.checked; v.resident = f.resident.checked;
     busy($('#sv', root), async () => {
       if (id) {
         await update('students', id, v);

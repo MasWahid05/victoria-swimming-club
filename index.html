@@ -124,6 +124,21 @@ section{padding:76px 0}
 .brochures a{display:block;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--card);text-decoration:none}
 .brochures img{width:100%;height:auto}
 .brochures span{display:block;padding:.8rem 1rem;font-weight:700;color:var(--ink)}
+.regform,.regdone{max-width:720px;margin:0 auto;display:grid;gap:1.1rem}
+.regdone{text-align:center;justify-items:center}.regdone p{color:var(--mut);margin:0}
+.fgrid{display:grid;gap:1rem}@media(min-width:640px){.fgrid{grid-template-columns:1fr 1fr}.fgrid .full{grid-column:1/-1}}
+.fld{display:grid;gap:.35rem;font-weight:700;font-size:.9rem;color:var(--ink)}
+.fld input{min-height:50px;padding:.7rem .9rem;border:1.5px solid var(--line);border-radius:12px;font:500 16px var(--font);background:var(--card);color:var(--txt);width:100%}
+.fld input:focus{outline:0;border-color:var(--pri2);box-shadow:0 0 0 3px rgba(14,165,233,.2)}
+.opts{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.opts legend{font-weight:700;font-size:.9rem;color:var(--ink);margin-bottom:.45rem;padding:0}
+.opts label{cursor:pointer}.opts input{position:absolute;opacity:0;pointer-events:none}
+.opts span{display:inline-flex;align-items:center;min-height:46px;padding:.5rem 1rem;border:1.5px solid var(--line);border-radius:12px;font-weight:600;font-size:.92rem;background:var(--card)}
+.opts input:checked+span{border-color:var(--pri2);background:color-mix(in srgb,var(--pri2) 14%,var(--card));color:var(--pri)}
+.opts input:focus-visible+span{outline:3px solid rgba(14,165,233,.5)}
+.opts.three #regClass{display:grid;gap:.5rem;width:100%}@media(min-width:640px){.opts.three #regClass{grid-template-columns:repeat(3,1fr)}}
+.opts.three span{display:grid;gap:.1rem;width:100%;min-height:76px;justify-items:start}.opts.three span small{font-weight:500;color:var(--mut)}.opts.three span b{font-size:1.05rem}
+.err{color:#b91c1c;font-weight:600;margin:0}
 .loc{display:grid;gap:1.2rem;align-items:stretch}
 @media(min-width:900px){.loc{grid-template-columns:1fr 1fr}}
 .loc .infoc{display:grid;gap:1rem;align-content:start}
@@ -163,7 +178,7 @@ footer{padding:2.5rem 0 6rem;border-top:1px solid var(--line);color:var(--mut);f
     <h1><span>Sekolah Renang</span></h1>
     <div class="sub">VICTORIA SQUARE</div>
     <p class="lead" data-f="tagline">Belajar berenang dengan aman, menyenangkan & profesional.</p>
-    <div class="cta"><a class="btn wa" data-wa="Halo, saya ingin mendaftar les renang di Victoria Swimming Club." href="#" target="_blank" rel="noopener">💬 Daftar via WhatsApp</a><a class="btn" href="#tarif">Lihat Tarif</a></div>
+    <div class="cta"><a class="btn pri" href="#daftar">📝 Daftar Sekarang</a><a class="btn" href="#tarif">Lihat Tarif</a></div>
     <div class="ticks"><span>60 menit / sesi</span><span>4x pertemuan / bulan</span><span>Anak, remaja & dewasa</span></div>
   </div>
   <div class="coachpic">
@@ -215,12 +230,47 @@ footer{padding:2.5rem 0 6rem;border-top:1px solid var(--line);color:var(--mut);f
 </div></section>
 
 <section id="daftar" class="alt"><div class="wrap">
-  <div class="head reveal"><h2>Cara Mendaftar</h2><p>Hubungi admin via WhatsApp, pilih kelas & sesi, lalu mulai latihan.</p></div>
+  <div class="head reveal"><h2>Formulir Pendaftaran</h2><p>Isi 1 menit, tanpa perlu membuat akun. Admin akan menghubungi Anda via WhatsApp untuk konfirmasi jadwal.</p></div>
+  <form id="reg" class="card regform" novalidate>
+    <div class="fgrid">
+      <label class="fld full"><span>Nama peserta *</span><input name="studentName" required maxlength="70" autocomplete="off" placeholder="Nama lengkap anak / peserta"></label>
+      <label class="fld"><span>Tanggal lahir</span><input name="dob" type="date"></label>
+      <label class="fld"><span>Nama orang tua / wali *</span><input name="parentName" required maxlength="70" placeholder="Isi nama sendiri jika peserta dewasa"></label>
+      <label class="fld full"><span>No. WhatsApp aktif *</span><input name="phone" required inputmode="tel" maxlength="16" placeholder="08xxxxxxxxxx"></label>
+    </div>
+    <fieldset class="opts"><legend>Status tempat tinggal *</legend>
+      <label><input type="radio" name="resident" value="1" required><span>🏢 Penghuni Apartemen Victoria</span></label>
+      <label><input type="radio" name="resident" value="0"><span>🚗 Non-penghuni</span></label>
+    </fieldset>
+    <fieldset class="opts three"><legend>Pilih kelas *</legend><div id="regClass"></div></fieldset>
+    <fieldset class="opts"><legend>Hari yang diinginkan (boleh lebih dari satu)</legend>
+      <label><input type="checkbox" name="days" value="Selasa"><span>Selasa</span></label><label><input type="checkbox" name="days" value="Jum'at"><span>Jum'at</span></label><label><input type="checkbox" name="days" value="Sabtu"><span>Sabtu</span></label><label><input type="checkbox" name="days" value="Minggu"><span>Minggu</span></label>
+    </fieldset>
+    <fieldset class="opts"><legend>Sesi</legend>
+      <label><input type="radio" name="session" value="Sesi 1 (15.00–16.00)" checked><span>Sesi 1 · 15.00–16.00</span></label>
+      <label><input type="radio" name="session" value="Sesi 2 (16.15–17.15)"><span>Sesi 2 · 16.15–17.15</span></label>
+    </fieldset>
+    <fieldset class="opts"><legend>Kemampuan renang saat ini</legend>
+      <label><input type="radio" name="ability" value="Belum bisa / takut air" checked><span>Belum bisa / takut air</span></label>
+      <label><input type="radio" name="ability" value="Bisa sedikit"><span>Bisa sedikit</span></label>
+      <label><input type="radio" name="ability" value="Sudah bisa berenang"><span>Sudah bisa berenang</span></label>
+    </fieldset>
+    <label class="fld"><span>Catatan kesehatan (opsional)</span><input name="medical" maxlength="200" placeholder="Alergi, asma, dll."></label>
+    <p class="err" id="regErr" role="alert" hidden></p>
+    <button class="btn pri" id="regBtn" style="width:100%">Kirim Pendaftaran</button>
+  </form>
+  <div class="card regdone" id="regDone" hidden>
+    <div style="font-size:3rem">🎉</div>
+    <h3>Pendaftaran terkirim!</h3>
+    <p id="regSum"></p>
+    <a class="btn wa" id="regWa" href="#" target="_blank" rel="noopener">💬 Konfirmasi ke WhatsApp admin</a>
+    <button class="btn" id="regAgain" type="button">Daftarkan peserta lain</button>
+  </div>
+  <h3 style="text-align:center;margin:2.5rem 0 1rem">Brosur</h3>
   <div class="brochures">
     <a href="assets/img/brosur-penghuni.webp" target="_blank" rel="noopener" class="reveal"><img src="assets/img/brosur-penghuni.webp" alt="Brosur tarif penghuni Apartemen Victoria" width="1600" height="900" loading="lazy"><span>📄 Brosur tarif penghuni apartemen</span></a>
     <a href="assets/img/brosur-non-penghuni.webp" target="_blank" rel="noopener" class="reveal"><img src="assets/img/brosur-non-penghuni.webp" alt="Brosur tarif non-penghuni" width="1600" height="967" loading="lazy"><span>📄 Brosur tarif non-penghuni</span></a>
   </div>
-  <div class="cta" style="justify-content:center;margin-top:1.8rem"><a class="btn wa" data-wa="Halo, saya ingin mendaftar les renang di Victoria Swimming Club." href="#" target="_blank" rel="noopener">💬 Daftar via WhatsApp</a><a class="btn" href="app.html">Daftar lewat aplikasi</a></div>
 </div></section>
 
 <section id="lokasi"><div class="wrap">
@@ -264,8 +314,8 @@ footer{padding:2.5rem 0 6rem;border-top:1px solid var(--line);color:var(--mut);f
 <a class="fab" data-wa="Halo, saya ingin bertanya tentang les renang Victoria Swimming Club." href="#" target="_blank" rel="noopener" aria-label="Hubungi via WhatsApp"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.4-1.5-.9-.8-1.5-1.8-1.6-2.1-.2-.3 0-.5.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg></a>
 
 <script type="module">
-import { firebaseConfig } from './assets/js/config.js';
-import { DEFAULT_PROFILE } from './assets/js/logic.js';
+import { firebaseConfig } from './assets/js/config.js?v=20261122c';
+import { DEFAULT_PROFILE } from './assets/js/logic.js?v=20261122c';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rb = n => Math.round((+n || 0) / 1000);
@@ -313,12 +363,47 @@ $$('.toggle button').forEach(b => b.onclick = () => { tier = b.dataset.t; $$('.t
 draw(DEFAULT_PROFILE);
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .1 });
 $$('.reveal').forEach(el => io.observe(el));
+// ---------- Formulir pendaftaran (tanpa akun) ----------
+const LIVE = firebaseConfig.apiKey && !/GANTI/.test(firebaseConfig.apiKey);
+let dbP = null;
+const getDb = () => dbP ??= (async () => { const G = 'https://www.gstatic.com/firebasejs/10.12.2/'; const [{ initializeApp }, FS] = await Promise.all([import(G + 'firebase-app.js'), import(G + 'firebase-firestore.js')]); return { FS, db: FS.getFirestore(initializeApp(firebaseConfig)) }; })();
+const reg = $('#reg');
+function drawRegClass() {
+  const res = (reg.querySelector('[name=resident]:checked') || {}).value;
+  const cur = (reg.querySelector('[name=category]:checked') || {}).value;
+  $('#regClass').innerHTML = (P.programs || []).map(g => { const pr = res === '1' ? g.priceResident : res === '0' ? g.priceNon : 0;
+    return `<label><input type="radio" name="category" value="${esc(g.name)}" ${cur === g.name ? 'checked' : ''} required><span><b>${esc(g.name)}</b><small>${esc(g.pax || '')}</small>${pr && !P.hidePrice ? `<small><b style="font-size:.9rem;color:var(--pri)">${rb(pr)}rb</b>/bulan</small>` : ''}</span></label>`; }).join('');
+}
+reg.addEventListener('change', e => { if (e.target.name === 'resident') drawRegClass(); });
+reg.onsubmit = async e => {
+  e.preventDefault();
+  const fdat = new FormData(reg); const v = Object.fromEntries(fdat); v.days = fdat.getAll('days');
+  const err = m => { $('#regErr').textContent = m; $('#regErr').hidden = false; };
+  $('#regErr').hidden = true;
+  const phone = String(v.phone || '').replace(/\D/g, '');
+  if (!v.studentName?.trim()) return err('Nama peserta wajib diisi.');
+  if (!v.parentName?.trim()) return err('Nama orang tua / wali wajib diisi.');
+  if (phone.length < 9) return err('Nomor WhatsApp belum benar.');
+  if (!v.resident) return err('Pilih status tempat tinggal.');
+  if (!v.category) return err('Pilih kelas.');
+  const data = { studentName: v.studentName.trim(), dob: v.dob || '', parentName: v.parentName.trim(), phone, resident: v.resident === '1', category: v.category, days: v.days, session: v.session || '', ability: v.ability || '', medical: (v.medical || '').trim(), source: 'web', status: 'menunggu', createdAt: new Date().toISOString() };
+  const btn = $('#regBtn'); btn.disabled = true; btn.textContent = 'Mengirim…';
+  let saved = false;
+  if (LIVE) { try { const { FS, db } = await getDb(); await FS.addDoc(FS.collection(db, 'registrations'), data); saved = true; } catch (er) { console.warn(er); } }
+  btn.disabled = false; btn.textContent = 'Kirim Pendaftaran';
+  const msg = `Halo Admin ${P.name}, saya ${saved ? 'sudah mengisi formulir pendaftaran' : 'ingin mendaftar les renang'}:\n\n• Peserta: ${data.studentName}${data.dob ? ` (lahir ${data.dob})` : ''}\n• Orang tua/wali: ${data.parentName}\n• Status: ${data.resident ? 'Penghuni Apartemen Victoria' : 'Non-penghuni'}\n• Kelas: ${data.category}\n• Hari: ${data.days.join(', ') || 'bebas'} — ${data.session}\n• Kemampuan: ${data.ability}${data.medical ? `\n• Catatan kesehatan: ${data.medical}` : ''}\n\nMohon info jadwal & pembayarannya. Terima kasih 🙏`;
+  $('#regWa').href = wl(msg);
+  $('#regSum').textContent = saved ? `Data ${data.studentName} sudah kami terima. Tekan tombol di bawah agar admin segera memproses.` : `Tekan tombol di bawah untuk mengirim data ${data.studentName} ke admin via WhatsApp.`;
+  reg.hidden = true; $('#regDone').hidden = false; $('#regDone').scrollIntoView({ block: 'center' });
+};
+$('#regAgain').onclick = () => { reg.reset(); drawRegClass(); reg.hidden = false; $('#regDone').hidden = true; reg.scrollIntoView(); };
+drawRegClass();
+
 // Isi halaman diatur dari aplikasi: Pengaturan → Tarif & Halaman Depan
-if (firebaseConfig.apiKey && !/GANTI/.test(firebaseConfig.apiKey)) {
+if (LIVE) {
   try {
-    const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
-    const [{ initializeApp }, FS] = await Promise.all([import(G + 'firebase-app.js'), import(G + 'firebase-firestore.js')]);
-    const s = await FS.getDoc(FS.doc(FS.getFirestore(initializeApp(firebaseConfig)), 'public', 'landing'));
+    const { FS, db } = await getDb();
+    const s = await FS.getDoc(FS.doc(db, 'public', 'landing'));
     const d = s.exists() && s.data().profile;
     if (d) draw({ ...DEFAULT_PROFILE, ...d, info: { ...DEFAULT_PROFILE.info, ...(d.info || {}) }, programs: d.programs && d.programs.length && d.programs[0].pax !== undefined ? d.programs : DEFAULT_PROFILE.programs, schedule: d.schedule && d.schedule.length ? d.schedule : DEFAULT_PROFILE.schedule, levels: d.levels && d.levels.length ? d.levels : DEFAULT_PROFILE.levels });
   } catch (e) { console.warn('Profil bawaan dipakai:', e.message); }

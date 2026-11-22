@@ -1,6 +1,6 @@
-import { S, list } from '../data.js';
-import { esc, ic, pageHead, loadScript, LIB, MONTHS } from '../ui.js';
-import { byOrder } from '../logic.js';
+import { S, list } from '../data.js?v=20261122c';
+import { esc, ic, pageHead, loadScript, LIB, MONTHS } from '../ui.js?v=20261122c';
+import { byOrder } from '../logic.js?v=20261122c';
 
 export const palette = ['#0284c7', '#16a34a', '#f59e0b', '#7c3aed', '#db2777', '#0d9488', '#ea580c', '#64748b'];
 export function chartDefaults() {
