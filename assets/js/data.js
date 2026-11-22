@@ -158,7 +158,7 @@ async function demoProfile(r) {
 // ---------- data contoh untuk Mode Demo (nama fiktif) ----------
 function seed() {
   const db = { settings: {}, users: {}, levels: {}, classes: {}, students: {}, attendance: {}, reports: {}, payments: {}, announcements: {}, registrations: {}, invites: {}, public: {} };
-  db.settings.academy = { ...DEFAULT_SETTINGS, name: 'Akademi Renang Demo', address: 'Kolam Renang Tirta, Jl. Contoh No. 1', ownerUid: 'demo-owner' };
+  db.settings.academy = { ...DEFAULT_SETTINGS, name: 'Victoria Swimming Club (Demo)', address: 'Kolam Renang Tirta, Jl. Contoh No. 1', ownerUid: 'demo-owner' };
   const lv = defaultLevels(); const lvIds = lv.map(l => { const id = uid(); db.levels[id] = l; return id; });
   const today = new Date(); const back = n => { const d = new Date(today); d.setDate(d.getDate() - n); return ymd(d); };
   const cls = [

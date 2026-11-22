@@ -1,10 +1,10 @@
-# Menyambungkan SwimPulse ke Firebase (± 10 menit, gratis)
+# Menyambungkan Victoria Swimming Club ke Firebase (± 10 menit, gratis)
 
 Selama Firebase belum disambungkan, aplikasi berjalan dalam **Mode Demo** (data contoh, hanya di perangkat itu).
 
 ## 1. Buat proyek
 1. Buka https://console.firebase.google.com dan masuk dengan akun Google.
-2. Klik **Create a project / Buat proyek**, beri nama (mis. `swimpulse-akademi`), Google Analytics boleh dimatikan.
+2. Klik **Create a project / Buat proyek**, beri nama (mis. `victoria-swimming-club`), Google Analytics boleh dimatikan.
 
 ## 2. Aktifkan login
 **Build → Authentication → Get started → Sign-in method**, aktifkan:

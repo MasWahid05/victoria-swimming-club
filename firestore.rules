@@ -1,5 +1,5 @@
 rules_version = '2';
-// Aturan keamanan SwimPulse — salin seluruh isi file ini ke
+// Aturan keamanan Victoria Swimming Club — salin seluruh isi file ini ke
 // Firebase Console → Firestore Database → Rules → Publish
 service cloud.firestore {
   match /databases/{database}/documents {

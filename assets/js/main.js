@@ -26,7 +26,7 @@ const label = n => (role() === 'parent' && n.p === 'dashboard') ? 'Beranda' : n.
 function applyTheme() {
   const c = S.settings && S.settings.color;
   if (c) document.documentElement.style.setProperty('--pri', c);
-  document.title = `${(S.settings && S.settings.name) || 'SwimPulse'} — SwimPulse`;
+  document.title = `${(S.settings && S.settings.name) || 'Victoria Swimming Club'}`;
 }
 
 function render() {
@@ -123,7 +123,7 @@ async function renderPending(app) {
 function renderShell(app) {
   const st = S.settings || {}; const items = navFor(); const p = S.profile;
   const bottom = role() === 'parent' ? items : items.filter(n => ['dashboard', 'students', 'curriculum', 'schedule'].includes(n.p));
-  const brand = `<a class="brand" href="#/dashboard">${st.logo ? `<img src="${st.logo}" alt="">` : `<span class="brand-ic">${ic('waves')}</span>`}<span>${esc(st.name || 'SwimPulse')}</span></a>`;
+  const brand = `<a class="brand" href="#/dashboard">${st.logo ? `<img src="${st.logo}" alt="">` : `<span class="brand-ic">${ic('waves')}</span>`}<span>${esc(st.name || 'Victoria Swimming Club')}</span></a>`;
   app.innerHTML = `<div class="shell">
     <aside class="side">${brand}
       <nav class="side-nav" aria-label="Menu utama">${items.map(n => `<a href="#/${n.p}" data-p="${n.p}">${ic(n.i)}<span>${label(n)}</span></a>`).join('')}</nav>

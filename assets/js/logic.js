@@ -59,7 +59,7 @@ export const defaultLevels = () => [
 ];
 
 export const DEFAULT_SETTINGS = {
-  name: 'Akademi Renang Saya',
+  name: 'Victoria Swimming Club',
   address: '', phone: '', logo: '', color: '#0284c7',
   categories: ['Regular', 'Private', 'Khusus'],
   tariffs: { Regular: 300000, Private: 600000, Khusus: 450000 },

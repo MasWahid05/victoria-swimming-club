@@ -26,7 +26,7 @@ export function pdfHead(doc, title, sub = '') {
   let x = 14;
   if (st.logo) { try { doc.addImage(st.logo, imgFmt(st.logo), 14, 9, 16, 16); x = 34; } catch { } }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(15, 27, 45);
-  doc.text(st.name || 'Akademi Renang', x, 16);
+  doc.text(st.name || 'Victoria Swimming Club', x, 16);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90, 105, 125);
   doc.text([st.address, st.phone].filter(Boolean).join(' · ') || ' ', x, 21.5);
   doc.setDrawColor(2, 132, 199); doc.setLineWidth(0.6); doc.line(14, 28, W - 14, 28);
@@ -68,7 +68,7 @@ export function toIcs(classes, levelName = () => '') {
   const map = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
   const f = (d, t) => d.replace(/-/g, '') + 'T' + String(t || '00:00').replace(':', '') + '00';
   const esc = s => String(s || '').replace(/([,;\\])/g, '\\$1');
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SwimPulse//ID', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//VictoriaSwimmingClub//ID', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   for (const c of classes) {
     const first = (c.sessionDates && c.sessionDates[0]) || nextDay(c.day);
