@@ -88,5 +88,16 @@ service cloud.firestore {
       allow read: if admin() || (signed() && resource.data.uid == request.auth.uid);
       allow update, delete: if admin();
     }
+
+    // ===== CMS web pribadi (profil, PENJASKU, SuperNova) — hanya admin pemilik =====
+    function cmsOwner() { return signed() && request.auth.token.email == 'syaifudinwahid05@gmail.com' && request.auth.token.email_verified == true; }
+    match /cms/{id} {
+      allow read: if true;
+      allow write: if cmsOwner();
+    }
+    match /cms_assets/{id} {
+      allow read: if true;
+      allow write: if cmsOwner();
+    }
   }
 }
