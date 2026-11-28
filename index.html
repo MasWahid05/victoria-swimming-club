@@ -258,7 +258,7 @@ footer{padding:2.5rem 0 6rem;border-top:1px solid var(--line);color:var(--mut);f
     </fieldset>
     <fieldset class="opts"><legend>Sesi</legend>
       <label><input type="radio" name="session" value="Sesi 1 (15.00–16.00)" checked><span>Sesi 1 · 15.00–16.00</span></label>
-      <label><input type="radio" name="session" value="Sesi 2 (16.15–17.15)"><span>Sesi 2 · 16.15–17.15</span></label>
+      <label><input type="radio" name="session" value="Sesi 2 (16.00–17.00)"><span>Sesi 2 · 16.00–17.00</span></label>
     </fieldset>
     <fieldset class="opts"><legend>Kemampuan renang saat ini</legend>
       <label><input type="radio" name="ability" value="Belum bisa / takut air" checked><span>Belum bisa / takut air</span></label>
@@ -305,7 +305,7 @@ footer{padding:2.5rem 0 6rem;border-top:1px solid var(--line);color:var(--mut);f
   <details class="q"><summary>Apa bedanya tarif penghuni dan non-penghuni?</summary><p>Penghuni Apartemen Victoria mendapat tarif khusus yang lebih hemat. Fasilitas, coach, dan materi latihan sama persis untuk keduanya.</p></details>
   <details class="q"><summary>Apa bedanya kelas Regular, Private, dan Khusus?</summary><p>Regular: 1 coach untuk 5 siswa. Private: 1 coach untuk 2 siswa. Khusus: 1 coach untuk 1 siswa. Semakin kecil kelas, semakin intens pendampingannya.</p></details>
   <details class="q"><summary>Siapa saja yang boleh ikut?</summary><p>Anak-anak, remaja, dan dewasa — dari pemula yang belum berani masuk air sampai tingkat lanjutan.</p></details>
-  <details class="q"><summary>Berapa kali latihan dalam sebulan?</summary><p>4x pertemuan dalam satu bulan, 60 menit per sesi. Pilih Sesi 1 (15.00–16.00) atau Sesi 2 (16.15–17.15).</p></details>
+  <details class="q"><summary>Berapa kali latihan dalam sebulan?</summary><p>4x pertemuan dalam satu bulan, 60 menit per sesi. Pilih Sesi 1 (15.00–16.00) atau Sesi 2 (16.00–17.00).</p></details>
   <details class="q"><summary>Bagaimana orang tua memantau perkembangan anak?</summary><p>Setiap sesi ada laporan via WhatsApp. Orang tua juga bisa masuk ke aplikasi untuk melihat paspor perkembangan, lencana, dan riwayat kehadiran.</p></details>
 </div></section>
 
@@ -324,8 +324,8 @@ footer{padding:2.5rem 0 6rem;border-top:1px solid var(--line);color:var(--mut);f
 <a class="fab" data-wa="Halo, saya ingin bertanya tentang les renang Victoria Swimming Club." href="#" target="_blank" rel="noopener" aria-label="Hubungi via WhatsApp"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.4-1.5-.9-.8-1.5-1.8-1.6-2.1-.2-.3 0-.5.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg></a>
 
 <script type="module">
-import { firebaseConfig } from './assets/js/config.js?v=20261128f';
-import { DEFAULT_PROFILE, namaSesi } from './assets/js/logic.js?v=20261128f';
+import { firebaseConfig } from './assets/js/config.js?v=20261128g';
+import { DEFAULT_PROFILE, namaSesi } from './assets/js/logic.js?v=20261128g';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rb = n => Math.round((+n || 0) / 1000);

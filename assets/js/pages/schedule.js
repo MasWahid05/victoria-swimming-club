@@ -1,8 +1,8 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128f';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128f';
-import { byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261128f';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128f';
-import { board, syncSoon } from './kelasboard.js?v=20261128f';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128g';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128g';
+import { byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261128g';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128g';
+import { board, syncSoon } from './kelasboard.js?v=20261128g';
 
 export default async function render(root) {
   const [classes, students, levels, att] = await Promise.all([list('classes'), list('students'), list('levels'), list('attendance')]);
@@ -77,7 +77,7 @@ export function classForm(c, levels, done, all = []) {
       <label class="f"><span>Kategori</span>${sel('category', cats, v.category)}</label>
       <label class="f"><span>Hari</span>${sel('day', [2, 5, 6, 0, 1, 3, 4].map(d => [d, DAYS[d]]), v.day)}</label>
     </div>
-    <div><span class="f"><span>Waktu</span></span><div class="chipset" id="ses" style="margin-top:.35rem"><button type="button" data-s="15:00|16:00">Sesi 1 · 15.00–16.00</button><button type="button" data-s="16:15|17:15">Sesi 2 · 16.15–17.15</button></div>
+    <div><span class="f"><span>Waktu</span></span><div class="chipset" id="ses" style="margin-top:.35rem"><button type="button" data-s="15:00|16:00">Sesi 1 · 15.00–16.00</button><button type="button" data-s="16:00|17:00">Sesi 2 · 16.00–17.00</button></div>
       <div class="grid2" style="margin-top:.5rem"><label class="f"><span>Mulai</span><input type="time" name="start" required value="${esc(v.start)}"></label><label class="f"><span>Selesai</span><input type="time" name="end" required value="${esc(v.end)}"></label></div></div>
     <div class="grid2">
       <label class="f"><span>Nama kelas *</span><input name="name" required value="${esc(v.name)}" placeholder="otomatis"></label>

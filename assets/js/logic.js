@@ -1,5 +1,5 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261128f';
+import { ymd, uid } from './ui.js?v=20261128g';
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 export const levelOf = (s, levels) => levels.find(l => l.id === s.levelId) || null;
@@ -46,7 +46,7 @@ export function genSessions(startDate, day, n) {
 // Tarif bulanan siswa: penghuni apartemen memakai tarif khusus
 // Siklus = 4x pertemuan (1 bulan). Siklus sekarang = siklus saat mengisi + bulan yang sudah lewat sejak itu.
 // Nama sesi: jam baku = Sesi 1 / Sesi 2; jam lain = sesi baru menurut waktunya (Pagi/Siang/Sore/Malam)
-export const SESI_BAKU = { '15:00': 'Sesi 1', '16:15': 'Sesi 2' };
+export const SESI_BAKU = { '15:00': 'Sesi 1', '16:00': 'Sesi 2' };
 export const waktuSesi = start => { const h = parseInt(String(start), 10); return h < 11 ? 'Pagi' : h < 15 ? 'Siang' : h < 18 ? 'Sore' : 'Malam'; };
 // Beri nama semua slot satu hari: [{start}] → nama urut, mis. Sesi Pagi 1, Sesi Pagi 2
 export function namaSesi(starts) {
@@ -98,14 +98,14 @@ export const DEFAULT_PROGRAM_DESC = {
 const PAX = { Regular: 'Coach & 5 Siswa', Private: 'Coach & 2 Siswa', Khusus: 'Coach & 1 Siswa' };
 const PRICE_R = { Regular: 250000, Private: 350000, Khusus: 500000 };
 const PRICE_N = { Regular: 350000, Private: 450000, Khusus: 600000 };
-const sesi = day => [{ day, start: '15:00', end: '16:00', name: 'Sesi 1', category: '', level: '', capacity: 0, filled: 0 }, { day, start: '16:15', end: '17:15', name: 'Sesi 2', category: '', level: '', capacity: 0, filled: 0 }];
+const sesi = day => [{ day, start: '15:00', end: '16:00', name: 'Sesi 1', category: '', level: '', capacity: 0, filled: 0 }, { day, start: '16:00', end: '17:00', name: 'Sesi 2', category: '', level: '', capacity: 0, filled: 0 }];
 export const DEFAULT_PROFILE = {
   name: 'Victoria Swimming Club',
   tagline: 'Belajar berenang dengan aman, menyenangkan & profesional bersama Coach Syaifudin Wahid, M.Pd — di kolam renang Apartemen Victoria.',
   address: 'Apartement Victoria, Jl. Gatot Subroto KM 3 No. 78, RT 004/001, Kel. Cimone, Kec. Karawaci, Kota Tangerang, Banten',
   wa: '6282123919694', waName: 'Management Victoria Building Management', coachName: 'Syaifudin Wahid, M.Pd',
   instagram: '', mapsUrl: '', mapsEmbed: '', logo: '', color: '',
-  info: { duration: '60 menit / sesi', frequency: '4x pertemuan dalam satu bulan', days: "Selasa, Jum'at, Sabtu & Minggu", session1: '15.00 – 16.00', session2: '16.15 – 17.15', ages: 'Anak-anak, remaja, dewasa', levelText: 'Pemula – Menengah – Lanjutan' },
+  info: { duration: '60 menit / sesi', frequency: '4x pertemuan dalam satu bulan', days: "Selasa, Jum'at, Sabtu & Minggu", session1: '15.00 – 16.00', session2: '16.00 – 17.00', ages: 'Anak-anak, remaja, dewasa', levelText: 'Pemula – Menengah – Lanjutan' },
   programs: ['Regular', 'Private', 'Khusus'].map(n => ({ name: n, pax: PAX[n], desc: DEFAULT_PROGRAM_DESC[n], priceResident: PRICE_R[n], priceNon: PRICE_N[n] })),
   schedule: [2, 5, 6, 0].flatMap(sesi),
   levels: [['Level 1 — Adaptasi Air', 'Water Safety Badge'], ['Level 2 — Kepercayaan Air', 'Water Confidence Badge'], ['Level 3 — Gaya Dasar', 'Basic Stroke Badge'], ['Level 4 — Pengembangan Gaya', 'Stroke Master Badge'], ['Level 5 — Teknik Lanjutan', 'Advanced Technique Badge'], ['Level 6 — Pra-Kompetisi', 'Pre-Competition Badge'], ['Level 7 — Kompetisi', 'Competition Champion Badge']].map(([name, badge]) => ({ name, badge }))

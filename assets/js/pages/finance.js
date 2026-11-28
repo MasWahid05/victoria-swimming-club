@@ -1,7 +1,7 @@
-import { S, list, add, update, remove } from '../data.js?v=20261128f';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, fd, modal, confirmDlg, rp, ym, ymd, tglS, bulan, MONTHS, waLink, avatar, bar } from '../ui.js?v=20261128f';
-import { sortName, tariffOf, residentLabel } from '../logic.js?v=20261128f';
-import { newPdf, pdfHead, pdfTable, savePdf, toExcel, pdfSign } from '../export.js?v=20261128f';
+import { S, list, add, update, remove } from '../data.js?v=20261128g';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, fd, modal, confirmDlg, rp, ym, ymd, tglS, bulan, MONTHS, waLink, avatar, bar } from '../ui.js?v=20261128g';
+import { sortName, tariffOf, residentLabel } from '../logic.js?v=20261128g';
+import { newPdf, pdfHead, pdfTable, savePdf, toExcel, pdfSign } from '../export.js?v=20261128g';
 
 // KEUANGAN — satu daftar tagihan per bulan. Ketuk "Lunas", selesai.
 export default async function render(root) {
