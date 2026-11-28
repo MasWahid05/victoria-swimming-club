@@ -1,8 +1,8 @@
 // Formulir biodata via WhatsApp: setiap siswa mendapat tautan unik (tanpa login)
 // Koleksi `biodata/{kunci}` → orang tua mengisi → otomatis disalin ke data siswa.
-import { S, list, set, update, add } from '../data.js?v=20261128c';
-import { $, $$, esc, ic, paint, toast, modal, waLink, avatar } from '../ui.js?v=20261128c';
-import { sortName } from '../logic.js?v=20261128c';
+import { S, list, set, update, add } from '../data.js?v=20261128d';
+import { $, $$, esc, ic, paint, toast, modal, waLink, avatar, rp } from '../ui.js?v=20261128d';
+import { sortName, tariffOf, cycleNow } from '../logic.js?v=20261128d';
 
 const newKey = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return [...a].map(b => (b % 36).toString(36)).join('') + Date.now().toString(36).slice(-4); };
 export const formUrl = key => new URL('biodata.html?k=' + key, location.href).href;
@@ -13,9 +13,10 @@ export const waMessage = (s, key) => [
   '',
   '📝 *Data yang diisi:*',
   '1. Nama lengkap',
-  '2. Kelas',
-  '3. Jenis kelamin',
-  '4. Umur',
+  '2. Jenis kelamin & umur',
+  '3. Penghuni / non-penghuni apartemen',
+  '4. Kelas renang (Regular / Private / Khusus)',
+  '5. Siklus latihan saat ini',
   '',
   '👉 *Klik tautan berikut (±1 menit):*',
   formUrl(key),
@@ -38,9 +39,10 @@ export const groupMessage = () => [
   '',
   '📝 *Data yang diisi:*',
   '1. Nama lengkap',
-  '2. Kelas',
-  '3. Jenis kelamin',
-  '4. Umur',
+  '2. Jenis kelamin & umur',
+  '3. Penghuni / non-penghuni apartemen',
+  '4. Kelas renang (Regular / Private / Khusus)',
+  '5. Siklus latihan saat ini',
   '',
   '👉 *Klik tautan berikut (±1 menit):*',
   generalUrl(),
@@ -66,7 +68,9 @@ export async function applyFilled() {
     const patch = { bioFilledAt: b.filledAt || new Date().toISOString() };
     if (d.name) patch.name = String(d.name).slice(0, 80);
     if (d.gender) patch.gender = d.gender;
-    if (d.grade != null) patch.grade = String(d.grade).slice(0, 20);
+    if (typeof d.resident === 'boolean') patch.resident = d.resident;
+    if (d.category) patch.category = d.category;
+    if (d.cycle) { patch.cycle = +d.cycle; patch.cycleAt = (b.filledAt || new Date().toISOString()).slice(0, 10); }
     if (d.age) { patch.age = +d.age; patch.ageAt = (b.filledAt || new Date().toISOString()).slice(0, 10); }
     try {
       let sid = b.studentId;
@@ -93,7 +97,7 @@ export async function applyFilled() {
 export async function ensureKey(s) {
   if (s.bioKey) return s.bioKey;
   const key = newKey();
-  await set('biodata', key, { studentId: s.id, studentName: s.name, prefill: { name: s.name || '', gender: s.gender || '', grade: s.grade || '', age: s.age ? String(s.age) : '' }, status: 'dikirim', createdAt: new Date().toISOString(), by: (S.profile && S.profile.name) || '' });
+  await set('biodata', key, { studentId: s.id, studentName: s.name, prefill: { name: s.name || '', gender: s.gender || '', age: s.age ? String(s.age) : '', resident: !!s.resident, category: s.category || '', cycle: s.cycle ? String(cycleNow(s)) : '' }, status: 'dikirim', createdAt: new Date().toISOString(), by: (S.profile && S.profile.name) || '' });
   await update('students', s.id, { bioKey: key });
   s.bioKey = key;
   return key;
@@ -111,14 +115,14 @@ export async function biodataPanel(students) {
     const rows = act.filter(s => stOf(s) === state.tab);
     $('#bp', m.el).innerHTML = `
       <div class="note ok" style="margin-bottom:1rem">${ic('users')}<div style="flex:1"><b>Tautan umum untuk grup WhatsApp</b><br>
-        <span class="small">Satu tautan untuk semua peserta. Setiap isian (nama lengkap, kelas, jenis kelamin, umur) otomatis menjadi data siswa di menu Siswa.${docs.filter(d => d.source === 'umum').length ? ` <b>${docs.filter(d => d.source === 'umum').length}</b> sudah mengisi.` : ''}</span>
+        <span class="small">Satu tautan untuk semua peserta. Setiap isian (nama, jenis kelamin, umur, kelas renang, penghuni/non, siklus) otomatis menjadi data siswa beserta iuran bulanannya di menu Siswa.${docs.filter(d => d.source === 'umum').length ? ` <b>${docs.filter(d => d.source === 'umum').length}</b> sudah mengisi.` : ''}</span>
         <div class="row gap" style="margin-top:.6rem"><button class="btn wa sm" id="gcp">${ic('copy')} Salin pesan untuk grup</button><a class="btn ghost sm" target="_blank" rel="noopener" href="${generalUrl()}">${ic('external-link')} Lihat formulir</a></div></div></div>
       <p class="muted small" style="margin:0">Atau kirim <b>tautan pribadi</b> per siswa yang sudah ada di app — tekan <b>Kirim WA</b>.</p>
       <div class="tabs" role="tablist" style="margin:.6rem 0">
         ${[['belum', 'Belum dikirim', 'send'], ['kirim', 'Menunggu diisi', 'clock'], ['isi', 'Sudah mengisi', 'circle-check']].map(([k, l, i]) => `<a role="tab" href="#" data-t="${k}" class="${state.tab === k ? 'on' : ''}">${ic(i)} ${l} <span class="badge ${k === 'isi' ? 'ok' : k === 'kirim' ? 'warn' : ''}">${cnt[k]}</span></a>`).join('')}
       </div>
       <div class="list">${rows.length ? rows.map(s => `<div class="item">${avatar(s.name)}<div class="grow"><div class="t">${esc(s.name)}</div>
-        <div class="s">${stOf(s) === 'isi' ? `${esc(s.gender || '-')} · ${s.age ? esc(s.age) + ' th' : '-'} · Kelas ${esc(s.grade || '-')}` : esc(s.parentName || 'Orang tua') + ' · ' + (s.parentPhone ? esc(s.parentPhone) : '<span style="color:var(--bad)">belum ada no. WA</span>')}</div></div>
+        <div class="s">${stOf(s) === 'isi' ? `${esc(s.category || '-')} · ${s.resident ? 'Penghuni' : 'Non-penghuni'} · <b>${rp(tariffOf(s, S.settings))}/bln</b> · Siklus ${cycleNow(s) || '-'} · ${esc(s.gender || '-')}, ${s.age ? esc(s.age) + ' th' : '-'}` : esc(s.parentName || 'Orang tua') + ' · ' + (s.parentPhone ? esc(s.parentPhone) : '<span style="color:var(--bad)">belum ada no. WA</span>')}</div></div>
         <div class="row gap">${s.parentPhone ? `<button class="btn wa sm" data-wa="${s.id}">${ic('message-circle')} ${stOf(s) === 'belum' ? 'Kirim WA' : 'Kirim ulang'}</button>` : ''}<button class="btn ghost sm" data-cp="${s.id}" title="Salin tautan">${ic('copy')} Salin</button></div></div>`).join('')
         : `<div class="empty">${ic('inbox')}<p>${state.tab === 'isi' ? 'Belum ada yang mengisi.' : state.tab === 'kirim' ? 'Tidak ada yang sedang menunggu.' : act.length ? 'Semua siswa aktif sudah dikirimi tautan 👍' : 'Belum ada siswa di app — pakai tautan umum di atas.'}</p></div>`}</div>`;
     paint();

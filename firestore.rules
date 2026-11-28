@@ -90,7 +90,7 @@ service cloud.firestore {
     }
     match /biodata/{key} {
       // Formulir biodata via WA: tautan berkunci acak. Tanpa akun hanya boleh membaca 1 dokumen
-      // sesuai kunci (tidak bisa melihat daftar) dan mengisi 4 data: nama, kelas, jenis kelamin, umur.
+      // sesuai kunci (tidak bisa melihat daftar) dan mengisi nama, jenis kelamin, umur, penghuni/non, kelas renang, siklus.
       allow get: if true;
       allow list: if staff();
       allow create, update, delete: if staff();
@@ -98,18 +98,22 @@ service cloud.firestore {
       allow create: if request.resource.data.keys().hasOnly(['data', 'status', 'source', 'filledAt'])
         && request.resource.data.status == 'terisi' && request.resource.data.source == 'umum'
         && request.resource.data.filledAt is string
-        && request.resource.data.data.keys().hasOnly(['name', 'grade', 'age', 'gender'])
+        && request.resource.data.data.keys().hasOnly(['name', 'gender', 'age', 'resident', 'category', 'cycle'])
         && request.resource.data.data.name is string && request.resource.data.data.name.size() > 0 && request.resource.data.data.name.size() <= 80
-        && request.resource.data.data.grade is string && request.resource.data.data.grade.size() <= 20
+        && request.resource.data.data.resident is bool
+        && request.resource.data.data.category in ['Regular', 'Private', 'Khusus']
+        && request.resource.data.data.cycle is string && request.resource.data.data.cycle.size() > 0 && request.resource.data.data.cycle.size() <= 2
         && request.resource.data.data.age is string && request.resource.data.data.age.size() <= 2
         && request.resource.data.data.gender in ['Laki-laki', 'Perempuan'];
       allow update: if resource.data.status in ['dikirim', 'terisi', 'diterapkan']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data', 'status', 'filledAt'])
         && request.resource.data.status == 'terisi'
         && request.resource.data.filledAt is string
-        && request.resource.data.data.keys().hasOnly(['name', 'grade', 'age', 'gender'])
+        && request.resource.data.data.keys().hasOnly(['name', 'gender', 'age', 'resident', 'category', 'cycle'])
         && request.resource.data.data.name is string && request.resource.data.data.name.size() > 0 && request.resource.data.data.name.size() <= 80
-        && request.resource.data.data.grade is string && request.resource.data.data.grade.size() <= 20
+        && request.resource.data.data.resident is bool
+        && request.resource.data.data.category in ['Regular', 'Private', 'Khusus']
+        && request.resource.data.data.cycle is string && request.resource.data.data.cycle.size() > 0 && request.resource.data.data.cycle.size() <= 2
         && request.resource.data.data.age is string && request.resource.data.data.age.size() <= 2
         && request.resource.data.data.gender in ['Laki-laki', 'Perempuan'];
     }

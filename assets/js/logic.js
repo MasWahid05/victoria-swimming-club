@@ -1,5 +1,5 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261128c';
+import { ymd, uid } from './ui.js?v=20261128d';
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 export const levelOf = (s, levels) => levels.find(l => l.id === s.levelId) || null;
@@ -44,6 +44,8 @@ export function genSessions(startDate, day, n) {
   return out;
 }
 // Tarif bulanan siswa: penghuni apartemen memakai tarif khusus
+// Siklus = 4x pertemuan (1 bulan). Siklus sekarang = siklus saat mengisi + bulan yang sudah lewat sejak itu.
+export const cycleNow = s => { if (!s || !s.cycle) return 0; const a = new Date(s.cycleAt || Date.now()), b = new Date(); return +s.cycle + Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0)); };
 export const tariffOf = (s, st) => +(((s && s.resident ? st.tariffsResident : st.tariffs) || {})[s && s.category]) || 0;
 export const residentLabel = s => s && s.resident ? 'Penghuni' : 'Non-penghuni';
 export const fillTpl = (t, v) => (t || '').replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);

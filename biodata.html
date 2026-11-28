@@ -63,6 +63,11 @@ main.wrap{margin-top:-60px;padding-bottom:48px;display:grid;gap:1rem}
 .btn:disabled{opacity:.6;cursor:wait}
 .btn.block{width:100%}
 :focus-visible{outline:3px solid rgba(14,165,233,.55);outline-offset:3px}
+.cls #cls{display:grid;gap:.5rem;width:100%}@media(min-width:560px){.cls #cls{grid-template-columns:repeat(3,1fr)}}
+.cls span{display:grid!important;gap:.1rem;width:100%;min-height:78px;justify-items:start;align-content:center}
+.cls span small{font-weight:500;color:var(--mut)}.cls span b{font-size:1.05rem}.cls span i{font-style:normal;font-weight:800;color:var(--pri);font-size:.9rem}
+.fee{display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;padding:.9rem 1.1rem;border-radius:14px;background:color-mix(in srgb,var(--pri2) 12%,var(--card));border:1.5px solid color-mix(in srgb,var(--pri2) 40%,var(--line))}
+.fee small{display:block;color:var(--mut);font-weight:600}.fee b{font-size:1.35rem;color:var(--pri)}
 .err{color:var(--bad);font-weight:600;margin:0}
 .state{text-align:center;display:grid;gap:.8rem;justify-items:center;padding:2rem 1.3rem}
 .state .big{font-size:3rem;line-height:1}
@@ -78,7 +83,7 @@ main.wrap{margin-top:-60px;padding-bottom:48px;display:grid;gap:1rem}
 <header class="top"><div class="wrap">
   <div class="brand"><img src="assets/img/icon-256.png" alt="" width="44" height="44"><div>Victoria Swimming Club<small>Kolam Renang Apartemen Victoria · Karawaci</small></div></div>
   <h1>Formulir Biodata Siswa</h1>
-  <p>Mohon isi 4 data singkat di bawah. Kurang dari 1 menit.</p>
+  <p>Mohon isi data singkat di bawah. Kurang dari 1 menit.</p>
   <div class="who" id="who" hidden>🏊 <span id="whoName"></span></div>
 </div></header>
 
@@ -94,13 +99,19 @@ main.wrap{margin-top:-60px;padding-bottom:48px;display:grid;gap:1rem}
   <form id="bf" novalidate hidden class="card stack">
     <div class="fgrid">
       <label class="fld full"><span>Nama lengkap <em>*</em></span><input name="name" required maxlength="80" autocomplete="off" placeholder="Nama lengkap siswa"></label>
-      <label class="fld"><span>Kelas <em>*</em></span><input name="grade" required maxlength="20" placeholder="mis. 3 SD / TK B / 8 SMP"></label>
-      <label class="fld"><span>Umur <em>*</em></span><div class="unit"><input name="age" required inputmode="numeric" maxlength="2" placeholder="0"><b>tahun</b></div></label>
-      <fieldset class="opts full" data-req="gender"><legend>Jenis kelamin <em>*</em></legend>
+      <fieldset class="opts" data-req="gender"><legend>Jenis kelamin <em>*</em></legend>
         <label><input type="radio" name="gender" value="Laki-laki"><span>Laki-laki</span></label>
         <label><input type="radio" name="gender" value="Perempuan"><span>Perempuan</span></label>
       </fieldset>
+      <label class="fld"><span>Umur <em>*</em></span><div class="unit"><input name="age" required inputmode="numeric" maxlength="2" placeholder="0"><b>tahun</b></div></label>
+      <fieldset class="opts full" data-req="resident"><legend>Status tempat tinggal <em>*</em></legend>
+        <label><input type="radio" name="resident" value="1"><span>🏢 Penghuni Apartemen Victoria</span></label>
+        <label><input type="radio" name="resident" value="0"><span>🚗 Non-penghuni</span></label>
+      </fieldset>
+      <fieldset class="opts full cls" data-req="category"><legend>Kelas renang yang diambil <em>*</em></legend><div id="cls"></div></fieldset>
+      <label class="fld full"><span>Saat ini siklus ke- <em>*</em></span><small>1 siklus = 4x pertemuan (1 bulan). Isi 1 bila baru mulai.</small><div class="unit"><input name="cycle" required inputmode="numeric" maxlength="2" placeholder="1"><b>siklus</b></div></label>
     </div>
+    <div class="fee" id="fee" hidden></div>
     <p class="err" id="err" role="alert" hidden></p>
     <button class="btn pri block" id="send">Kirim Biodata</button>
     <p class="privacy">🔒 Data hanya dapat dilihat oleh coach & admin Victoria Swimming Club.</p>
@@ -116,14 +127,34 @@ main.wrap{margin-top:-60px;padding-bottom:48px;display:grid;gap:1rem}
 </main>
 
 <script type="module">
-import { firebaseConfig } from './assets/js/config.js?v=20261128c';
+import { firebaseConfig } from './assets/js/config.js?v=20261128d';
 const $ = s => document.querySelector(s);
 const LIVE = firebaseConfig.apiKey && !/GANTI/.test(firebaseConfig.apiKey);
 const key = new URLSearchParams(location.search).get('k') || '';
 const GENERAL = !key; // tanpa kunci = tautan umum untuk grup WhatsApp
 const f = $('#bf');
-const FIELDS = ['name', 'grade', 'age', 'gender'];
+const FIELDS = ['name', 'gender', 'age', 'resident', 'category', 'cycle'];
 let coachWa = '6282123919694';
+// Kelas & tarif per bulan (sesuai brosur; diperbarui dari Pengaturan → Halaman Depan bila ada)
+let PROGRAMS = [
+  { name: 'Regular', pax: 'Coach & 5 Siswa', priceResident: 250000, priceNon: 350000 },
+  { name: 'Private', pax: 'Coach & 2 Siswa', priceResident: 350000, priceNon: 450000 },
+  { name: 'Khusus', pax: 'Coach & 1 Siswa', priceResident: 500000, priceNon: 600000 }
+];
+const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+const resVal = () => (f.querySelector('[name=resident]:checked') || {}).value;
+const priceOf = (g, r) => r === '1' ? g.priceResident : g.priceNon;
+function drawClasses() {
+  const r = resVal(); const cur = (f.querySelector('[name=category]:checked') || {}).value;
+  $('#cls').innerHTML = PROGRAMS.map(g => `<label><input type="radio" name="category" value="${g.name}" ${cur === g.name ? 'checked' : ''}><span><b>${g.name}</b><small>${g.pax || ''}</small>${r ? `<i>${rp(priceOf(g, r))}/bulan</i>` : '<small>Pilih status tinggal untuk melihat harga</small>'}</span></label>`).join('');
+  drawFee();
+}
+function drawFee() {
+  const r = resVal(); const c = (f.querySelector('[name=category]:checked') || {}).value; const g = PROGRAMS.find(x => x.name === c);
+  $('#fee').hidden = !(r && g);
+  if (r && g) $('#fee').innerHTML = `<div><small>Biaya latihan per bulan (4x pertemuan)</small>${g.name} · ${r === '1' ? 'Penghuni' : 'Non-penghuni'}</div><b>${rp(priceOf(g, r))}</b>`;
+}
+drawClasses();
 
 // --- penyimpanan: Firestore (online) atau perangkat (Mode Demo) ---
 let api;
@@ -135,7 +166,7 @@ if (LIVE) {
     get: async () => { const s = await FS.getDoc(FS.doc(db, 'biodata', key)); return s.exists() ? s.data() : null; },
     save: patch => FS.updateDoc(FS.doc(db, 'biodata', key), patch),
     add: data => FS.addDoc(FS.collection(db, 'biodata'), data),
-    wa: async () => { try { const s = await FS.getDoc(FS.doc(db, 'public', 'landing')); const p = s.exists() && s.data().profile; if (p && p.wa) coachWa = p.wa; } catch { } }
+    wa: async () => { try { const s = await FS.getDoc(FS.doc(db, 'public', 'landing')); const p = s.exists() && s.data().profile; if (p && p.wa) coachWa = p.wa; if (p && Array.isArray(p.programs) && p.programs.length && p.programs[0].priceResident) { PROGRAMS = p.programs.map(g => ({ name: g.name, pax: g.pax, priceResident: +g.priceResident || 0, priceNon: +g.priceNon || 0 })); drawClasses(); } } catch { } }
   };
 } else {
   const LK = 'swimpulse_demo_v1';
@@ -151,11 +182,14 @@ if (LIVE) {
 function fill(v) {
   for (const k of FIELDS) {
     if (v[k] == null || v[k] === '') continue;
-    if (k === 'gender') { const r = f.querySelector(`[name=gender][value="${v[k]}"]`); if (r) r.checked = true; }
-    else f.elements[k].value = v[k];
+    if (k === 'gender' || k === 'category' || k === 'resident') {
+      const val = k === 'resident' ? (v[k] === true || v[k] === '1' ? '1' : v[k] === false || v[k] === '0' ? '0' : '') : v[k];
+      const r = f.querySelector(`[name=${k}][value="${val}"]`); if (r) r.checked = true;
+    } else f.elements[k].value = v[k];
   }
+  drawClasses();
 }
-f.addEventListener('change', e => { e.target.closest('.opts')?.classList.remove('bad'); });
+f.addEventListener('change', e => { e.target.closest('.opts')?.classList.remove('bad'); if (e.target.name === 'resident') drawClasses(); if (e.target.name === 'category') drawFee(); });
 f.addEventListener('input', e => e.target.classList.remove('bad'));
 
 let doc = null;
@@ -174,16 +208,19 @@ async function init() {
 function showBad() { $('#loading').hidden = true; $('#bad').hidden = false; }
 
 function collect() {
-  const g = f.querySelector('[name=gender]:checked');
-  return { name: f.elements.name.value.trim().replace(/\s+/g, ' '), grade: f.elements.grade.value.trim(), age: f.elements.age.value.replace(/\D/g, ''), gender: g ? g.value : '' };
+  const pick = n => (f.querySelector(`[name=${n}]:checked`) || {}).value || '';
+  const r = pick('resident');
+  return { name: f.elements.name.value.trim().replace(/\s+/g, ' '), gender: pick('gender'), age: f.elements.age.value.replace(/\D/g, ''), resident: r === '' ? null : r === '1', category: pick('category'), cycle: f.elements.cycle.value.replace(/\D/g, '') };
 }
 function validate(v) {
   const miss = [];
   const mark = (el, msg) => { el.classList.add('bad'); miss.push([el, msg]); };
   if (!v.name) mark(f.elements.name, 'nama lengkap');
-  if (!v.grade) mark(f.elements.grade, 'kelas');
-  if (!v.age || +v.age < 2 || +v.age > 80) mark(f.elements.age, 'umur (angka tahun)');
   if (!v.gender) mark(f.querySelector('[data-req=gender]'), 'jenis kelamin');
+  if (!v.age || +v.age < 2 || +v.age > 80) mark(f.elements.age, 'umur (angka tahun)');
+  if (v.resident == null) mark(f.querySelector('[data-req=resident]'), 'status tempat tinggal');
+  if (!v.category) mark(f.querySelector('[data-req=category]'), 'kelas renang');
+  if (!v.cycle || +v.cycle < 1) mark(f.elements.cycle, 'siklus ke- (angka)');
   return miss;
 }
 
@@ -208,12 +245,12 @@ function showDone(v, again) {
   f.hidden = true; $('#done').hidden = false;
   $('#doneMsg').textContent = again
     ? `Biodata ${v.name || (doc && doc.studentName) || ''} sudah pernah dikirim. Bila ada yang berubah, tekan "Ubah isian".`
-    : `Biodata ${v.name} sudah kami terima dan tersimpan di data siswa Victoria Swimming Club.`;
+    : `Biodata ${v.name} sudah kami terima. Kelas ${v.category} (${v.resident ? 'penghuni' : 'non-penghuni'}) — biaya ${rp(priceOf(PROGRAMS.find(g => g.name === v.category) || {}, v.resident ? '1' : '0'))}/bulan, siklus ke-${v.cycle}.`;
   const msg = `Halo Coach, saya sudah mengisi formulir biodata untuk *${v.name || (doc && doc.studentName) || ''}*. Terima kasih 🙏`;
   $('#doneWa').href = `https://wa.me/${coachWa}?text=${encodeURIComponent(msg)}`;
   $('#done').scrollIntoView({ block: 'center' });
 }
-$('#edit').onclick = () => { if (GENERAL) f.reset(); $('#done').hidden = true; f.hidden = false; scrollTo({ top: 0, behavior: 'smooth' }); };
+$('#edit').onclick = () => { if (GENERAL) { f.reset(); drawClasses(); } $('#done').hidden = true; f.hidden = false; scrollTo({ top: 0, behavior: 'smooth' }); };
 
 init();
 </script>
