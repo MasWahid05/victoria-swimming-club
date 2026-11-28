@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Formulir Biodata Siswa — Victoria Swimming Club</title>
+<meta name="description" content="Lengkapi biodata siswa Victoria Swimming Club agar coach dapat melatih dengan aman dan tepat.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1e3a8a">
+<meta property="og:title" content="Formulir Biodata Siswa — Victoria Swimming Club">
+<meta property="og:description" content="Mohon isi biodata singkat putra/putri Anda. Kurang dari 1 menit.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/img/icon-256.png">
+<link rel="icon" href="assets/img/icon-256.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--pri:#1e40af;--pri2:#0ea5e9;--ink:#0b1b3a;--txt:#1e2b3c;--mut:#5b6b80;--bg:#f1f6fd;--line:#dbe3ee;--card:#fff;--ok:#16a34a;--bad:#b91c1c;--font:'Plus Jakarta Sans',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--pri:#60a5fa;--ink:#eef4fb;--txt:#d7e1ee;--mut:#93a3ba;--bg:#0a111e;--line:#22304a;--card:#111b2c;--bad:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 var(--font);color:var(--txt);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:inherit}img{display:block;max-width:100%}
+h1,h2,h3{color:var(--ink);line-height:1.2;letter-spacing:-.02em;margin:0}
+.top{background:linear-gradient(135deg,#1e3a8a,#1e40af 45%,#0ea5e9);color:#fff;padding:22px 0 84px;position:relative;overflow:hidden}
+.top:after{content:"";position:absolute;inset:auto -10% -40px -10%;height:90px;background:var(--bg);border-radius:50% 50% 0 0/100% 100% 0 0}
+.wrap{width:min(720px,100% - 32px);margin:0 auto;position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:.7rem;font-weight:800}
+.brand img{width:44px;height:44px;border-radius:12px;background:#fff;object-fit:contain;padding:2px}
+.brand small{display:block;font-weight:600;opacity:.8;font-size:.78rem}
+.top h1{color:#fff;font-size:clamp(1.6rem,5vw,2.2rem);margin:1.4rem 0 .4rem}
+.top p{margin:0;opacity:.92;max-width:540px}
+.who{display:inline-flex;align-items:center;gap:.5rem;margin-top:1rem;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);padding:.45rem .9rem;border-radius:99px;font-weight:700;font-size:.92rem}
+main.wrap{margin-top:-60px;padding-bottom:48px;display:grid;gap:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1.3rem;box-shadow:0 18px 40px -30px rgba(15,40,100,.45)}
+@media(min-width:640px){.card{padding:1.6rem}}
+.sec-h{display:flex;align-items:center;gap:.7rem;margin-bottom:1rem}
+.sec-h .n{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--pri2) 16%,var(--card));color:var(--pri);font-weight:800}
+.sec-h h2{font-size:1.1rem}.sec-h p{margin:0;color:var(--mut);font-size:.85rem}
+.fgrid{display:grid;gap:.9rem}@media(min-width:640px){.fgrid{grid-template-columns:1fr 1fr}.fgrid .full{grid-column:1/-1}}
+.fld{display:grid;gap:.35rem;font-weight:700;font-size:.9rem;color:var(--ink)}
+.fld em{font-style:normal;color:var(--bad)}
+.fld small{font-weight:500;color:var(--mut)}
+.fld input,.fld textarea,.fld select{min-height:50px;padding:.7rem .9rem;border:1.5px solid var(--line);border-radius:12px;font:500 16px var(--font);background:var(--card);color:var(--txt);width:100%}
+.fld textarea{min-height:84px;resize:vertical}
+.fld input:focus,.fld textarea:focus,.fld select:focus{outline:0;border-color:var(--pri2);box-shadow:0 0 0 3px rgba(14,165,233,.2)}
+.fld .bad,.opts.bad span{border-color:var(--bad)!important}
+.unit{position:relative}.unit input{padding-right:4.5rem}.unit b{position:absolute;right:.9rem;top:50%;transform:translateY(-50%);color:var(--mut);font-weight:600}
+.opts{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.opts legend{font-weight:700;font-size:.9rem;color:var(--ink);margin-bottom:.45rem;padding:0}
+.opts legend em{font-style:normal;color:var(--bad)}
+.opts label{cursor:pointer;position:relative}.opts input{position:absolute;opacity:0;pointer-events:none}
+.opts span{display:inline-flex;align-items:center;min-height:46px;padding:.5rem 1rem;border:1.5px solid var(--line);border-radius:12px;font-weight:600;font-size:.92rem;background:var(--card)}
+.opts input:checked+span{border-color:var(--pri2);background:color-mix(in srgb,var(--pri2) 14%,var(--card));color:var(--pri)}
+.opts input:focus-visible+span{outline:3px solid rgba(14,165,233,.5)}
+.check{display:flex;gap:.7rem;align-items:flex-start;padding:.85rem 1rem;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;font-size:.95rem}
+.check input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--pri)}
+.check.bad{border-color:var(--bad)}
+.stack{display:grid;gap:.7rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:52px;padding:.7rem 1.3rem;border-radius:14px;font:700 1rem var(--font);text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.btn.pri{background:linear-gradient(135deg,#1e40af,#0ea5e9);border-color:transparent;color:#fff;box-shadow:0 12px 28px -12px #1e40af}
+.btn.wa{background:#16a34a;border-color:#16a34a;color:#fff}
+.btn:disabled{opacity:.6;cursor:wait}
+.btn.block{width:100%}
+:focus-visible{outline:3px solid rgba(14,165,233,.55);outline-offset:3px}
+.err{color:var(--bad);font-weight:600;margin:0}
+.state{text-align:center;display:grid;gap:.8rem;justify-items:center;padding:2rem 1.3rem}
+.state .big{font-size:3rem;line-height:1}
+.state p{margin:0;color:var(--mut);max-width:460px}
+.privacy{font-size:.82rem;color:var(--mut);text-align:center;margin:0}
+.skel{height:220px;border-radius:20px;background:linear-gradient(90deg,var(--card),color-mix(in srgb,var(--line) 60%,var(--card)),var(--card));background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><img src="assets/img/icon-256.png" alt="" width="44" height="44"><div>Victoria Swimming Club<small>Kolam Renang Apartemen Victoria · Karawaci</small></div></div>
+  <h1>Formulir Biodata Siswa</h1>
+  <p>Mohon isi 4 data singkat di bawah. Kurang dari 1 menit.</p>
+  <div class="who" id="who" hidden>🏊 <span id="whoName"></span></div>
+</div></header>
+
+<main class="wrap">
+  <div class="skel" id="loading" aria-label="Memuat formulir"></div>
+
+  <div class="card state" id="bad" hidden>
+    <div class="big">🔒</div>
+    <h2>Tautan tidak berlaku</h2>
+    <p id="badMsg">Tautan biodata ini tidak ditemukan atau sudah ditutup. Mohon minta tautan baru kepada admin/coach Victoria Swimming Club.</p>
+  </div>
+
+  <form id="bf" novalidate hidden class="card stack">
+    <div class="fgrid">
+      <label class="fld full"><span>Nama lengkap <em>*</em></span><input name="name" required maxlength="80" autocomplete="off" placeholder="Nama lengkap siswa"></label>
+      <label class="fld"><span>Kelas <em>*</em></span><input name="grade" required maxlength="20" placeholder="mis. 3 SD / TK B / 8 SMP"></label>
+      <label class="fld"><span>Umur <em>*</em></span><div class="unit"><input name="age" required inputmode="numeric" maxlength="2" placeholder="0"><b>tahun</b></div></label>
+      <fieldset class="opts full" data-req="gender"><legend>Jenis kelamin <em>*</em></legend>
+        <label><input type="radio" name="gender" value="Laki-laki"><span>Laki-laki</span></label>
+        <label><input type="radio" name="gender" value="Perempuan"><span>Perempuan</span></label>
+      </fieldset>
+    </div>
+    <p class="err" id="err" role="alert" hidden></p>
+    <button class="btn pri block" id="send">Kirim Biodata</button>
+    <p class="privacy">🔒 Data hanya dapat dilihat oleh coach & admin Victoria Swimming Club.</p>
+  </form>
+
+  <div class="card state" id="done" hidden>
+    <div class="big">✅</div>
+    <h2>Terima kasih, biodata terkirim!</h2>
+    <p id="doneMsg"></p>
+    <a class="btn wa" id="doneWa" href="#" target="_blank" rel="noopener">💬 Kabari coach via WhatsApp</a>
+    <button class="btn" id="edit" type="button">Ubah isian</button>
+  </div>
+</main>
+
+<script type="module">
+import { firebaseConfig } from './assets/js/config.js?v=20261128a';
+const $ = s => document.querySelector(s);
+const LIVE = firebaseConfig.apiKey && !/GANTI/.test(firebaseConfig.apiKey);
+const key = new URLSearchParams(location.search).get('k') || '';
+const f = $('#bf');
+const FIELDS = ['name', 'grade', 'age', 'gender'];
+let coachWa = '6282123919694';
+
+// --- penyimpanan: Firestore (online) atau perangkat (Mode Demo) ---
+let api;
+if (LIVE) {
+  const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [{ initializeApp }, FS] = await Promise.all([import(G + 'firebase-app.js'), import(G + 'firebase-firestore.js')]);
+  const db = FS.getFirestore(initializeApp(firebaseConfig));
+  api = {
+    get: async () => { const s = await FS.getDoc(FS.doc(db, 'biodata', key)); return s.exists() ? s.data() : null; },
+    save: patch => FS.updateDoc(FS.doc(db, 'biodata', key), patch),
+    wa: async () => { try { const s = await FS.getDoc(FS.doc(db, 'public', 'landing')); const p = s.exists() && s.data().profile; if (p && p.wa) coachWa = p.wa; } catch { } }
+  };
+} else {
+  const LK = 'swimpulse_demo_v1';
+  const load = () => { try { return JSON.parse(localStorage.getItem(LK)) || {}; } catch { return {}; } };
+  api = {
+    get: async () => ((load().biodata || {})[key]) || null,
+    save: async patch => { const d = load(); d.biodata = d.biodata || {}; d.biodata[key] = { ...d.biodata[key], ...patch }; localStorage.setItem(LK, JSON.stringify(d)); },
+    wa: async () => { }
+  };
+}
+
+function fill(v) {
+  for (const k of FIELDS) {
+    if (v[k] == null || v[k] === '') continue;
+    if (k === 'gender') { const r = f.querySelector(`[name=gender][value="${v[k]}"]`); if (r) r.checked = true; }
+    else f.elements[k].value = v[k];
+  }
+}
+f.addEventListener('change', e => { e.target.closest('.opts')?.classList.remove('bad'); });
+f.addEventListener('input', e => e.target.classList.remove('bad'));
+
+let doc = null;
+async function init() {
+  if (!/^[a-z0-9]{16,40}$/.test(key)) return showBad();
+  try { doc = await api.get(); } catch (e) { console.warn(e); doc = null; }
+  if (!doc || doc.status === 'ditutup') return showBad();
+  $('#whoName').textContent = doc.studentName || 'Siswa';
+  $('#who').hidden = false;
+  fill({ ...(doc.prefill || {}), ...(doc.data || {}) });
+  $('#loading').hidden = true;
+  if (doc.status === 'terisi' || doc.status === 'diterapkan') showDone(doc.data || {}, true); else f.hidden = false;
+  api.wa();
+}
+function showBad() { $('#loading').hidden = true; $('#bad').hidden = false; }
+
+function collect() {
+  const g = f.querySelector('[name=gender]:checked');
+  return { name: f.elements.name.value.trim().replace(/\s+/g, ' '), grade: f.elements.grade.value.trim(), age: f.elements.age.value.replace(/\D/g, ''), gender: g ? g.value : '' };
+}
+function validate(v) {
+  const miss = [];
+  const mark = (el, msg) => { el.classList.add('bad'); miss.push([el, msg]); };
+  if (!v.name) mark(f.elements.name, 'nama lengkap');
+  if (!v.grade) mark(f.elements.grade, 'kelas');
+  if (!v.age || +v.age < 2 || +v.age > 80) mark(f.elements.age, 'umur (angka tahun)');
+  if (!v.gender) mark(f.querySelector('[data-req=gender]'), 'jenis kelamin');
+  return miss;
+}
+
+f.onsubmit = async e => {
+  e.preventDefault();
+  const v = collect(); const miss = validate(v);
+  const err = $('#err');
+  if (miss.length) { err.textContent = 'Mohon lengkapi: ' + miss.map(m => m[1]).join(', ') + '.'; err.hidden = false; miss[0][0].scrollIntoView({ behavior: 'smooth', block: 'center' }); (miss[0][0].querySelector?.('input') || miss[0][0]).focus?.({ preventScroll: true }); return; }
+  err.hidden = true;
+  const btn = $('#send'); btn.disabled = true; btn.textContent = 'Mengirim…';
+  try {
+    await api.save({ data: v, status: 'terisi', filledAt: new Date().toISOString() });
+    showDone(v, false);
+  } catch (er) {
+    console.warn(er);
+    err.textContent = 'Gagal mengirim. Periksa koneksi internet lalu coba lagi.'; err.hidden = false;
+  } finally { btn.disabled = false; btn.textContent = 'Kirim Biodata'; }
+};
+
+function showDone(v, again) {
+  f.hidden = true; $('#done').hidden = false;
+  $('#doneMsg').textContent = again
+    ? `Biodata ${v.name || doc.studentName} sudah pernah dikirim. Bila ada yang berubah, tekan "Ubah isian".`
+    : `Biodata ${v.name} sudah kami terima dan tersimpan di data siswa Victoria Swimming Club.`;
+  const msg = `Halo Coach, saya sudah mengisi formulir biodata untuk *${v.name || doc.studentName}*. Terima kasih 🙏`;
+  $('#doneWa').href = `https://wa.me/${coachWa}?text=${encodeURIComponent(msg)}`;
+  $('#done').scrollIntoView({ block: 'center' });
+}
+$('#edit').onclick = () => { $('#done').hidden = true; f.hidden = false; scrollTo({ top: 0, behavior: 'smooth' }); };
+
+init();
+</script>
+</body>
+</html>

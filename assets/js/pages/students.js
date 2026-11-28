@@ -1,13 +1,13 @@
-import { S, list, get, add, update, set, remove, isStaff, isAdmin, role } from '../data.js?v=20261122c';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, sel, fd, bar, tgl, tglS, ymd, DAYS, rp, waLink } from '../ui.js?v=20261122c';
-import { levelOf, progress, isReady, promotionPatch, attTally, byOrder, sortName, ST } from '../logic.js?v=20261122c';
+import { S, list, get, add, update, set, remove, isStaff, isAdmin, role } from '../data.js?v=20261128a';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, sel, fd, bar, tgl, tglS, ymd, DAYS, rp, waLink } from '../ui.js?v=20261128a';
+import { levelOf, progress, isReady, promotionPatch, attTally, byOrder, sortName, ST } from '../logic.js?v=20261128a';
 
 export default async function (root, params) {
   const [a, b] = params;
   if (!a || a === 'pendaftar') {
     const regs = isAdmin() ? await list('registrations', [['status', '==', 'menunggu']]).catch(() => []) : [];
     const tabs = isAdmin() ? `<div class="tabs" role="tablist"><a role="tab" href="#/students" class="${!a ? 'on' : ''}">${ic('users')} Siswa</a><a role="tab" href="#/students/pendaftar" class="${a ? 'on' : ''}">${ic('user-plus')} Pendaftar baru${regs.length ? ` <span class="badge warn">${regs.length}</span>` : ''}</a></div>` : '';
-    if (a) { root.innerHTML = pageHead('Siswa', 'Terima pendaftar → otomatis jadi siswa & dapat pesan WA') + tabs + '<div id="pb"></div>'; await (await import('./pending.js?v=20261122c')).default($('#pb', root)); return; }
+    if (a) { root.innerHTML = pageHead('Siswa', 'Terima pendaftar → otomatis jadi siswa & dapat pesan WA') + tabs + '<div id="pb"></div>'; await (await import('./pending.js?v=20261128a')).default($('#pb', root)); return; }
     await listView(root); root.insertAdjacentHTML('afterbegin', ''); const h = $('.page-head', root); if (h && tabs) h.insertAdjacentHTML('afterend', tabs); return;
   }
   if (a === 'new') return formView(root, null);
@@ -17,12 +17,16 @@ export default async function (root, params) {
 
 // ================= DAFTAR =================
 async function listView(root) {
+  const bio = await import('./biodata.js?v=20261128a');
+  const got = await bio.applyFilled().catch(() => 0);
+  if (got) toast(`${got} biodata baru dari orang tua sudah masuk ke data siswa`);
   const [students, classes, levels] = await Promise.all([list('students'), list('classes'), list('levels')]);
   const cats = S.settings.categories || [];
   const state = { q: '', status: '', cat: '' };
   const lvName = s => (levelOf(s, levels) || {}).name || 'Belum ada level';
   const clsName = s => (classes.find(c => c.id === s.classId) || {}).name || (s.category ? 'Kelas ' + s.category : 'Belum ada kelas');
   root.innerHTML = pageHead('Siswa', `<span id="cnt">${students.length}</span> siswa`, `
+    <button class="btn wa" id="bio">${ic('message-circle')} Biodata via WA</button>
     <button class="btn ghost" id="bulk">${ic('list-plus')} Tambah Massal</button>
     <a class="btn pri" href="#/students/new">${ic('plus')} Tambah Siswa</a>`) + `
     <div class="toolbar"><label class="search">${ic('search')}<input type="search" id="q" placeholder="Cari nama siswa atau orang tua…" aria-label="Cari siswa"></label>
@@ -46,6 +50,7 @@ async function listView(root) {
   $('#st', root).onchange = e => { state.status = e.target.value; draw(); };
   $('#cats', root).onclick = e => { const c = e.target.closest('[data-c]'); if (c) { state.cat = c.dataset.c; draw(); } };
   $('#bulk', root).onclick = () => bulkAdd(classes, levels);
+  $('#bio', root).onclick = () => bio.biodataPanel(students);
 }
 
 function bulkAdd(classes, levels) {
@@ -161,10 +166,11 @@ async function detailView(root, id) {
     ${avatar(s.name, 'lg')}<div class="grow" style="flex:1;min-width:180px"><h1 style="margin:0">${esc(s.name)}</h1>
       <div class="muted">${esc(lv ? lv.name : 'Belum ada level')}${c ? ' · ' + esc(c.name) : ''}</div>
       <div class="row gap" style="margin-top:.4rem"><span class="badge ${s.status === 'Aktif' || !s.status ? 'ok' : 'warn'}">${esc(s.status || 'Aktif')}</span>${ready ? `<span class="badge warn">${ic('award')} Siap naik level</span>` : ''}${s.medical ? `<span class="badge bad">${ic('heart-pulse')} Catatan medis</span>` : ''}</div></div>
-    ${staff ? `<div class="head-act"><button class="btn ghost sm" id="lk">${ic('link')} Hubungkan Ortu</button><a class="btn ghost sm" href="#/students/${id}/edit">${ic('pencil')} Edit</a>${isAdmin() ? `<button class="btn ghost sm" id="del" style="color:var(--bad)">${ic('trash-2')} Hapus</button>` : ''}</div>` : ''}
+    ${staff ? `<div class="head-act">${s.parentPhone ? `<button class="btn ghost sm" id="bwa">${ic('message-circle')} Biodata via WA</button>` : ''}<button class="btn ghost sm" id="lk">${ic('link')} Hubungkan Ortu</button><a class="btn ghost sm" href="#/students/${id}/edit">${ic('pencil')} Edit</a>${isAdmin() ? `<button class="btn ghost sm" id="del" style="color:var(--bad)">${ic('trash-2')} Hapus</button>` : ''}</div>` : ''}
   </div>
   <div class="kv" style="margin-top:1rem">
     <div><small>Jenis Kelamin</small><b>${esc(s.gender || '-')}</b></div>
+    <div><small>Umur · Kelas Sekolah</small><b>${s.age ? esc(s.age) + ' th' : age != null ? age + ' th' : '-'} · ${esc(s.grade || '-')}</b></div>
     <div><small>Tanggal Lahir</small><b>${s.dob ? tglS(s.dob) + (age != null ? ` (${age} th)` : '') : '-'}</b></div>
     <div><small>Program</small><b>${esc(s.program || '-')} · ${esc(s.category || '')}</b></div>
     <div><small>Orang Tua</small><b>${esc(s.parentName || '-')} ${s.relation ? `(${esc(s.relation)})` : ''}</b></div>
@@ -216,6 +222,12 @@ async function detailView(root, id) {
       busy(pb, async () => { await update('students', id, patch); toast(`🏅 ${s.name} naik ke ${next.name}`); refresh(); });
     };
     $('#lk', root).onclick = () => linkParent(s, c);
+    const bwa = $('#bwa', root);
+    if (bwa) bwa.onclick = async () => {
+      const win = window.open('', '_blank');
+      try { const bio = await import('./biodata.js?v=20261128a'); const key = await bio.ensureKey(s); win.location.href = waLink(s.parentPhone, bio.waMessage(s, key)); await update('biodata', key, { sentAt: new Date().toISOString() }); toast('WhatsApp dibuka'); }
+      catch (e) { win && win.close(); toast(e.message, 'err'); }
+    };
     const del = $('#del', root);
     if (del) del.onclick = async () => { if (await confirmDlg(`Hapus data ${s.name}? Riwayat penilaian ikut terhapus.`)) busy(del, async () => { await remove('students', id); toast('Siswa dihapus'); location.hash = '#/students'; }); };
   }

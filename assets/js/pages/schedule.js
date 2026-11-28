@@ -1,7 +1,7 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261122c';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261122c';
-import { byOrder, genSessions, timeSort, sortName, ST } from '../logic.js?v=20261122c';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261122c';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128a';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128a';
+import { byOrder, genSessions, timeSort, sortName, ST } from '../logic.js?v=20261128a';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128a';
 
 export default async function render(root) {
   const [classes, students, levels, att] = await Promise.all([list('classes'), list('students'), list('levels'), list('attendance')]);

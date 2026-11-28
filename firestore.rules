@@ -88,6 +88,22 @@ service cloud.firestore {
       allow read: if admin() || (signed() && resource.data.uid == request.auth.uid);
       allow update, delete: if admin();
     }
+    match /biodata/{key} {
+      // Formulir biodata via WA: tautan berkunci acak. Tanpa akun hanya boleh membaca 1 dokumen
+      // sesuai kunci (tidak bisa melihat daftar) dan mengisi 4 data: nama, kelas, jenis kelamin, umur.
+      allow get: if true;
+      allow list: if staff();
+      allow create, update, delete: if staff();
+      allow update: if resource.data.status in ['dikirim', 'terisi', 'diterapkan']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data', 'status', 'filledAt'])
+        && request.resource.data.status == 'terisi'
+        && request.resource.data.filledAt is string
+        && request.resource.data.data.keys().hasOnly(['name', 'grade', 'age', 'gender'])
+        && request.resource.data.data.name is string && request.resource.data.data.name.size() > 0 && request.resource.data.data.name.size() <= 80
+        && request.resource.data.data.grade is string && request.resource.data.data.grade.size() <= 20
+        && request.resource.data.data.age is string && request.resource.data.data.age.size() <= 2
+        && request.resource.data.data.gender in ['Laki-laki', 'Perempuan'];
+    }
 
     // ===== CMS web pribadi (profil, PENJASKU, SuperNova) — hanya admin pemilik =====
     function cmsOwner() { return signed() && request.auth.token.email == 'syaifudinwahid05@gmail.com' && request.auth.token.email_verified == true; }
@@ -98,6 +114,16 @@ service cloud.firestore {
     match /cms_assets/{id} {
       allow read: if true;
       allow write: if cmsOwner();
+    }
+
+    // ===== Penghitung pengunjung web pribadi (stats/profil) =====
+    // Siapa pun hanya boleh menambah 1; angka awal hanya bisa dibuat sekali (148).
+    match /stats/{id} {
+      allow read: if true;
+      allow create: if id == 'profil' && request.resource.data.keys().hasOnly(['visits']) && request.resource.data.visits == 148;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visits'])
+        && request.resource.data.visits == resource.data.visits + 1;
+      allow delete: if cmsOwner();
     }
   }
 }

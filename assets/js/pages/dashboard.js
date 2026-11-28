@@ -1,6 +1,6 @@
-import { S, list, get, role, isAdmin } from '../data.js?v=20261122c';
-import { $, esc, ic, tgl, tglS, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261122c';
-import { isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261122c';
+import { S, list, get, role, isAdmin } from '../data.js?v=20261128a';
+import { $, esc, ic, tgl, tglS, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261128a';
+import { isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261128a';
 
 // Beranda staf: apa yang harus dikerjakan hari ini, dalam satu layar
 export default async function (root) {
