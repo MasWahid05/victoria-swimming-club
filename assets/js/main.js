@@ -1,6 +1,6 @@
 // Kerangka aplikasi: login, menu, router
-import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, add, list, refreshProfile } from './data.js?v=20261128g';
-import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261128g';
+import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, add, list, refreshProfile } from './data.js?v=20261128h';
+import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261128h';
 
 // Menu utama dibuat sesedikit mungkin: 4 tombol + "Lainnya"
 const NAV = [
@@ -12,7 +12,7 @@ const NAV = [
   { p: 'attendance', l: 'Rekap Absen', i: 'clipboard-check', r: 'staff' },
   { p: 'curriculum', l: 'Kurikulum', i: 'graduation-cap', r: 'staff' },
   { p: 'announcements', l: 'Pengumuman', i: 'megaphone', r: 'all' },
-  { p: 'invoice', l: 'Invoice Honor', i: 'receipt', r: 'staff' },
+  { p: 'dokumen', l: 'Dokumen', i: 'folder-open', r: 'staff' },
   { p: 'coaches', l: 'Tim Pelatih', i: 'user-cog', r: 'admin' },
   { p: 'settings', l: 'Pengaturan', i: 'settings', r: 'all' }
 ];
@@ -162,6 +162,7 @@ async function route() {
   const page = parts[0] || 'dashboard';
   if (page === 'pending') { location.hash = '#/students/pendaftar'; return; }
   if (page === 'stats') { location.hash = '#/dashboard'; return; }
+  if (page === 'invoice') { location.hash = '#/dokumen/honor'; return; }
   const nav = NAV.find(n => n.p === page);
   const r = nav ? nav.r : EXTRA[page];
   if (!r || !can(r)) { location.hash = '#/dashboard'; return; }
@@ -169,7 +170,7 @@ async function route() {
   const main = $('#main'); const my = ++ticket;
   main.innerHTML = '<div class="loading"><span class="spin"></span></div>';
   try {
-    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261128g`);
+    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261128h`);
     if (my !== ticket) return;
     const box = document.createElement('div'); box.className = 'page';
     await mod.default(box, parts.slice(1), { rerender: () => route() });

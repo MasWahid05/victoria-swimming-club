@@ -1,6 +1,6 @@
-import { S, list, remove, role } from '../data.js?v=20261128g';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, tgl, tglS, copyText, confirmDlg, modal, waLink } from '../ui.js?v=20261128g';
-import { reportText, reportPdfSave } from './sesi.js?v=20261128g';
+import { S, list, remove, role } from '../data.js?v=20261128h';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, tgl, tglS, copyText, confirmDlg, modal, waLink } from '../ui.js?v=20261128h';
+import { reportText, reportPdfSave } from './sesi.js?v=20261128h';
 
 // Riwayat laporan latihan (dibuat dari tombol "Mulai Sesi")
 export default async function render(root) {
@@ -8,7 +8,7 @@ export default async function render(root) {
   const [reports, classes] = await Promise.all([list('reports'), list('classes')]);
   let cid = '';
   const rows = () => reports.filter(r => !cid || r.classId === cid).sort((a, b) => b.date.localeCompare(a.date) || String(b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
-  root.innerHTML = pageHead('Riwayat Laporan', 'Laporan dibuat otomatis setiap kali Anda menyelesaikan <b>Mulai Sesi</b> di Beranda atau Jadwal.') +
+  root.innerHTML = pageHead('Riwayat Laporan', 'Laporan dibuat otomatis setiap kali Anda menyelesaikan <b>Mulai Sesi</b> di Beranda atau Jadwal.', `<a class="btn pri" href="#/dokumen/siklus">${ic('folder-open')} Laporan Siklus & Raport</a>`) +
     `<div class="toolbar">${sel('c', [['', 'Semua kelas'], ...classes.map(c => [c.id, c.name])], '', 'id="fc" aria-label="Filter kelas"')}</div><div class="list" id="ls"></div>`;
   const draw = () => {
     const r = rows();

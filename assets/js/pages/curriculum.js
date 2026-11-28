@@ -1,6 +1,6 @@
-import { list, add, update, remove, isAdmin } from '../data.js?v=20261128g';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, uid } from '../ui.js?v=20261128g';
-import { byOrder } from '../logic.js?v=20261128g';
+import { list, add, update, remove, isAdmin } from '../data.js?v=20261128h';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, uid } from '../ui.js?v=20261128h';
+import { byOrder } from '../logic.js?v=20261128h';
 
 export default async function render(root) {
   const [levels, students] = await Promise.all([list('levels'), list('students')]);

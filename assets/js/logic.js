@@ -1,5 +1,5 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261128g';
+import { ymd, uid } from './ui.js?v=20261128h';
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 export const levelOf = (s, levels) => levels.find(l => l.id === s.levelId) || null;

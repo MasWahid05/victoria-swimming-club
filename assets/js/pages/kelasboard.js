@@ -1,8 +1,8 @@
 // Papan Kelas: seret siswa (hasil biodata) ke kelas. Bisa seret (mouse & layar sentuh) atau ketuk-lalu-ketuk.
 // Setiap perubahan otomatis memperbarui jadwal di halaman depan (public/landing).
-import { S, list, get, set, update, isAdmin } from '../data.js?v=20261128g';
-import { $, $$, esc, ic, paint, toast, confirmDlg, pageHead, DAYS, rp } from '../ui.js?v=20261128g';
-import { sortName, tariffOf, cycleNow } from '../logic.js?v=20261128g';
+import { S, list, get, set, update, isAdmin } from '../data.js?v=20261128h';
+import { $, $$, esc, ic, paint, toast, confirmDlg, pageHead, DAYS, rp } from '../ui.js?v=20261128h';
+import { sortName, tariffOf, cycleNow } from '../logic.js?v=20261128h';
 
 // Salin daftar kelas + jumlah terisi ke halaman depan (tanpa nama siswa)
 export async function syncLanding() {

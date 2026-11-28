@@ -1,8 +1,8 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128g';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128g';
-import { byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261128g';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128g';
-import { board, syncSoon } from './kelasboard.js?v=20261128g';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128h';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128h';
+import { byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261128h';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128h';
+import { board, syncSoon } from './kelasboard.js?v=20261128h';
 
 export default async function render(root) {
   const [classes, students, levels, att] = await Promise.all([list('classes'), list('students'), list('levels'), list('attendance')]);

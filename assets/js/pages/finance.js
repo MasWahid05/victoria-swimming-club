@@ -1,7 +1,7 @@
-import { S, list, add, update, remove } from '../data.js?v=20261128g';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, fd, modal, confirmDlg, rp, ym, ymd, tglS, bulan, MONTHS, waLink, avatar, bar } from '../ui.js?v=20261128g';
-import { sortName, tariffOf, residentLabel } from '../logic.js?v=20261128g';
-import { newPdf, pdfHead, pdfTable, savePdf, toExcel, pdfSign } from '../export.js?v=20261128g';
+import { S, list, add, update, remove } from '../data.js?v=20261128h';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, fd, modal, confirmDlg, rp, ym, ymd, tglS, bulan, MONTHS, waLink, avatar, bar } from '../ui.js?v=20261128h';
+import { sortName, tariffOf, residentLabel } from '../logic.js?v=20261128h';
+import { newPdf, pdfHead, pdfTable, savePdf, toExcel, pdfSign } from '../export.js?v=20261128h';
 
 // KEUANGAN — satu daftar tagihan per bulan. Ketuk "Lunas", selesai.
 export default async function render(root) {
@@ -19,7 +19,7 @@ export default async function render(root) {
     const nPaid = rows.filter(r => r.p).length;
     const pct = rows.length ? Math.round(nPaid / rows.length * 100) : 0;
     const unpaid = rows.filter(r => !r.p);
-    root.innerHTML = pageHead('Keuangan', 'Tagihan dibuat otomatis untuk setiap siswa aktif sesuai tarif penghuni / non-penghuni.', `<button class="btn ghost" id="xe">${ic('file-spreadsheet')} Excel</button><a class="btn ghost" href="#/invoice">${ic('receipt')} Invoice Honor</a>`) + `
+    root.innerHTML = pageHead('Keuangan', 'Tagihan dibuat otomatis untuk setiap siswa aktif sesuai tarif penghuni / non-penghuni.', `<button class="btn ghost" id="xe">${ic('file-spreadsheet')} Excel</button><a class="btn ghost" href="#/dokumen/iuran">${ic('file-down')} Invoice Iuran</a><a class="btn ghost" href="#/dokumen/honor">${ic('receipt')} Invoice Honor</a>`) + `
     <div class="row gap" style="margin-bottom:1rem;flex-wrap:nowrap"><button class="icon-btn" id="mp" aria-label="Bulan sebelumnya">${ic('chevron-left')}</button><div style="flex:1;text-align:center"><b style="font-size:1.15rem">${bulan(month)}</b></div><button class="icon-btn" id="mn" aria-label="Bulan berikutnya">${ic('chevron-right')}</button></div>
     <div class="stats" style="grid-template-columns:1fr 1fr">
       <div class="stat"><span class="si ok">${ic('circle-check')}</span><b style="font-size:1.3rem">${rp(got)}</b><small>Terkumpul · ${nPaid} siswa</small></div>

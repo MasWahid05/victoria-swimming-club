@@ -1,0 +1,429 @@
+// DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
+// Semua dibuat otomatis dari data Mulai Sesi (materi, absen, foto), kurikulum, dan keuangan.
+import { S, list, saveSettings, isAdmin } from '../data.js?v=20261128h';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261128h';
+import { sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261128h';
+import { newPdf, imgFmt } from '../export.js?v=20261128h';
+import { terbilang } from './finance.js?v=20261128h';
+
+const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
+const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
+const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const ST_LABEL = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Tidak hadir' };
+const clubName = () => (S.settings && S.settings.name) || 'Victoria Swimming Club';
+const coachSig = () => S.profile.signature || (S.settings.signatures || {}).coach || '';
+const mgmt = () => S.settings.signatures || {};
+
+// ---------- siklus kelas: laporan sesi dikelompokkan per 4 (atau sesuai "Sesi per paket") ----------
+export function cyclesOf(c, reports) {
+  const per = +c.totalSessions || 4;
+  const rs = reports.filter(r => r.classId === c.id).sort((a, b) => a.date.localeCompare(b.date));
+  const out = [];
+  for (let i = 0; i < rs.length; i += per) { const reps = rs.slice(i, i + per); out.push({ k: out.length + 1, reps, per, done: reps.length >= per, from: reps[0].date, until: reps[reps.length - 1].date }); }
+  return out;
+}
+const cycleLabel = cy => `Siklus ${cy.k} · ${tglS(cy.from)}${cy.until !== cy.from ? ' – ' + tglS(cy.until) : ''} · ${cy.reps.length}/${cy.per} sesi${cy.done ? '' : ' (berjalan)'}`;
+// status kehadiran siswa di satu sesi
+const statusOf = (sid, r, att) => { const a = att.find(x => x.classId === r.classId && x.date === r.date); const v = a && a.records && a.records[sid]; return v || ((r.presentIds || []).includes(sid) ? 'H' : ''); };
+// siswa yang tercatat di siklus (absen + hadir), cadangan: anggota kelas sekarang
+function cycleStudents(c, cy, att, students) {
+  const ids = new Set();
+  cy.reps.forEach(r => { (r.presentIds || []).forEach(i => ids.add(i)); const a = att.find(x => x.classId === c.id && x.date === r.date); if (a) Object.keys(a.records || {}).forEach(i => ids.add(i)); });
+  const got = students.filter(s => ids.has(s.id));
+  return (got.length ? got : students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif')).sort(sortName);
+}
+const cycleAt = (s, date) => { if (!s.cycle) return 0; const a = new Date(s.cycleAt || date), b = new Date(date); return Math.max(1, +s.cycle + (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0)); };
+
+// ================= HALAMAN =================
+export default async function render(root, [tab0]) {
+  const [classes, reports, att, students, levels] = await Promise.all([list('classes'), list('reports'), list('attendance'), list('students'), list('levels')]);
+  const admin = isAdmin();
+  const TABS = [['siklus', 'Laporan Siklus', 'file-text'], ['raport', 'Raport Siswa', 'graduation-cap'], ['honor', 'Invoice Honor', 'receipt'], ...(admin ? [['iuran', 'Invoice Iuran', 'wallet']] : [])];
+  const tab = TABS.some(t => t[0] === tab0) ? tab0 : 'siklus';
+  root.innerHTML = pageHead('Dokumen', 'Dibuat otomatis dari data <b>Mulai Sesi</b> (materi, absen, foto), kurikulum, dan keuangan — tinggal unduh PDF.') +
+    `<div class="tabs" role="tablist" style="flex-wrap:wrap">${TABS.map(([k, l, i]) => `<a role="tab" href="#/dokumen/${k}" class="${tab === k ? 'on' : ''}">${ic(i)} ${l}</a>`).join('')}</div><div id="db" style="margin-top:1rem"></div>`;
+  const box = $('#db', root);
+  const ctx = { classes, reports, att, students, levels };
+  if (tab === 'siklus') tabSiklus(box, ctx);
+  if (tab === 'raport') tabRaport(box, ctx);
+  if (tab === 'honor') tabHonor(box, ctx);
+  if (tab === 'iuran') tabIuran(box, ctx);
+  paint();
+}
+
+// pemilih kelas + siklus yang dipakai bersama
+function pickers(box, ctx, onChange, key) {
+  const withRep = ctx.classes.filter(c => ctx.reports.some(r => r.classId === c.id));
+  if (!withRep.length) { box.innerHTML = `<div class="card">${empty('Belum ada laporan sesi. Jalankan "Mulai Sesi" dari Jadwal saat latihan — absen, materi & foto otomatis terkumpul di sini.', 'file-text')}</div>`; return null; }
+  let saved = {}; try { saved = JSON.parse(sessionStorage.getItem('sp_dok_pick') || '{}'); } catch { }
+  const st = { cid: withRep.some(c => c.id === saved.cid) ? saved.cid : withRep[0].id, k: saved.k || 0 };
+  box.innerHTML = `<div class="card form grid2"><label class="f"><span>Kelas</span>${sel('c', withRep.map(c => [c.id, `${c.name} · ${DAYS[c.day]} ${c.start}`]), st.cid, 'id="pc"')}</label><label class="f"><span>Siklus</span><select id="pk"></select></label></div><div id="${key}" style="margin-top:1rem"></div>`;
+  const fillK = () => {
+    const c = ctx.classes.find(x => x.id === st.cid); const cys = cyclesOf(c, ctx.reports);
+    if (!cys.some(x => x.k === +st.k)) st.k = (cys.filter(x => x.done).pop() || cys[cys.length - 1]).k;
+    $('#pk', box).innerHTML = cys.map(cy => `<option value="${cy.k}" ${cy.k === +st.k ? 'selected' : ''}>${esc(cycleLabel(cy))}</option>`).join('');
+    try { sessionStorage.setItem('sp_dok_pick', JSON.stringify(st)); } catch { }
+    onChange(c, cys.find(x => x.k === +st.k), $('#' + key, box));
+  };
+  $('#pc', box).onchange = e => { st.cid = e.target.value; st.k = 0; fillK(); };
+  $('#pk', box).onchange = e => { st.k = +e.target.value; fillK(); };
+  fillK();
+  return st;
+}
+
+// ================= 1. LAPORAN SIKLUS (Management) =================
+function tabSiklus(box, ctx) {
+  pickers(box, ctx, (c, cy, out) => {
+    const studs = cycleStudents(c, cy, ctx.att, ctx.students);
+    const hadir = cy.reps.reduce((t, r) => t + (r.presentIds || r.present || []).length, 0);
+    const trial = cy.reps.filter(r => r.trial).length; const foto = cy.reps.reduce((t, r) => t + (r.photos || []).length, 0);
+    out.innerHTML = `<div class="card"><div class="card-h"><h2>Ringkasan ${esc(c.name)} — Siklus ${cy.k}</h2><span class="badge ${cy.done ? 'ok' : 'warn'}">${cy.done ? 'Selesai' : 'Berjalan'} ${cy.reps.length}/${cy.per}</span></div>
+      <div class="kv"><div><small>Total sesi</small><b>${cy.reps.length} sesi</b></div><div><small>Total kehadiran</small><b>${hadir} siswa-hadir</b></div><div><small>Siswa</small><b>${studs.length}</b></div><div><small>Siswa trial</small><b>${trial}</b></div><div><small>Foto kegiatan</small><b>${foto} foto</b></div><div><small>Periode</small><b>${tglS(cy.from)} – ${tglS(cy.until)}</b></div></div>
+      <div class="list" style="margin-top:1rem">${cy.reps.map((r, i) => `<div class="item"><span class="lvl-num" style="width:38px;height:38px">${i + 1}</span><div class="grow"><div class="t">${tgl(r.date)}</div><div class="s">${(r.materials || []).length} materi · ${(r.presentIds || r.present || []).length} hadir · ${(r.photos || []).length} foto</div></div>${(r.photos || []).length ? '' : `<span class="badge warn">tanpa foto</span>`}</div>`).join('')}</div>
+      <div class="grid2" style="margin-top:1rem"><label class="f"><span>Tanda tangan Management (nama)</span><input id="mn" value="${esc(mgmt().managementName || '')}" placeholder="Nama perwakilan Management"></label><label class="f"><span>Nama pelatih</span><input id="cn" value="${esc(c.coach || S.profile.name)}"></label></div>
+      <button class="btn pri block" id="mk" style="margin-top:1rem">${ic('file-down')} Unduh PDF Laporan Siklus</button>
+      <p class="muted small" style="margin:.5rem 0 0">Isi: halaman ringkasan + satu halaman per sesi (materi, rekap kehadiran, foto kegiatan, tanda tangan pelatih & Management).</p></div>`;
+    paint();
+    $('#mk', out).onclick = e => busy(e.currentTarget, () => pdfSiklus(c, cy, studs, ctx, { mgmtName: $('#mn', out).value.trim(), coach: $('#cn', out).value.trim() }));
+  }, 'sk');
+}
+
+async function pdfSiklus(c, cy, studs, ctx, o) {
+  const doc = await newPdf(); const W = doc.internal.pageSize.getWidth();
+  const made = tgl(ymd()); const hadir = cy.reps.reduce((t, r) => t + (r.presentIds || r.present || []).length, 0);
+  let y = band(doc, 'LAPORAN SIKLUS', `${c.name} · Siklus ${cy.k}`, clubName());
+  y = infoBox(doc, y, [['Kelas', c.name], ['Periode', `${tglS(cy.from)} – ${tglS(cy.until)}`], ['Pelatih', o.coach], ['Jadwal', `${DAYS[c.day]}, ${c.start}–${c.end}`], ['Kategori', c.category || '-'], ['Tanggal dibuat', made]]);
+  y = section(doc, y, 'Ringkasan');
+  const cards = [['Total Laporan', `${cy.reps.length} sesi`], ['Total Kehadiran', `${hadir} siswa-hadir`], ['Siswa Terdaftar', `${studs.length} siswa`], ['Siswa Trial', `${cy.reps.filter(r => r.trial).length} siswa`]];
+  const cw = (W - 28 - 9) / 4;
+  cards.forEach(([k, v], i) => { const x = 14 + i * (cw + 3); doc.setFillColor(...LIGHT); doc.roundedRect(x, y, cw, 20, 2, 2, 'F'); doc.setFontSize(8); doc.setTextColor(...MUT); doc.setFont('helvetica', 'normal'); doc.text(k, x + 4, y + 7); doc.setFontSize(12); doc.setTextColor(...BLUE); doc.setFont('helvetica', 'bold'); doc.text(v, x + 4, y + 15); });
+  y += 28;
+  y = section(doc, y, 'Rekap Siklus per Kelas');
+  y = table(doc, y, ['Nama Kelas', 'Siklus', 'Sesi', 'Siswa', 'Status'], [[c.name, `Ke-${cy.k}`, `${cy.reps.length}/${cy.per}`, studs.length, cy.done ? 'Selesai / Perpanjangan' : 'Berjalan']]);
+  y = section(doc, y, 'Rekap Kehadiran Siswa');
+  y = table(doc, y, ['No', 'Nama Siswa', ...cy.reps.map((r, i) => `S${i + 1}\n${tglS(r.date).replace(/ \d{4}$/, '')}`), 'Hadir'], studs.map((s, i) => { const st = cy.reps.map(r => statusOf(s.id, r, ctx.att)); return [i + 1, s.name, ...st.map(v => v || '-'), `${st.filter(v => v === 'H').length}/${cy.reps.length}`]; }), { styles: { halign: 'center' }, columnStyles: { 1: { halign: 'left' } } });
+  doc.setFontSize(8); doc.setTextColor(...MUT); doc.setFont('helvetica', 'normal'); doc.text('H = Hadir · S = Sakit · I = Izin · A = Tidak hadir', 14, y - 2);
+  // satu halaman per sesi
+  cy.reps.forEach((r, i) => {
+    doc.addPage();
+    let yy = band(doc, 'LAPORAN HARIAN KELAS', clubName(), tgl(r.date).replace(/^\w+, /, ''));
+    yy = infoBox(doc, yy, [['Kelas', c.name], ['Tanggal', tgl(r.date)], ['Pelatih', r.author || o.coach], ['Siklus', `Ke-${cy.k} (${i + 1}/${cy.per} sesi)`]]);
+    yy = section(doc, yy, 'A. Materi Latihan');
+    doc.setFontSize(10); doc.setTextColor(...INK); doc.setFont('helvetica', 'normal');
+    (r.materials || ['-']).forEach((m, k) => { const ln = doc.splitTextToSize(`${k + 1}. ${m}`, W - 34); doc.text(ln, 18, yy); yy += 5.2 * ln.length; });
+    yy += 3;
+    yy = section(doc, yy, 'B. Rekap Kehadiran');
+    const list_ = studs.map(s => [s.name, statusOf(s.id, r, ctx.att)]).filter(x => x[1]);
+    const rows = list_.length ? list_ : (r.present || []).map(n => [n, 'H']);
+    const nH = rows.filter(x => x[1] === 'H').length;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...OK); doc.text(`Hadir: ${nH}`, 18, yy); doc.setTextColor(...BAD); doc.text(`Tidak Hadir: ${rows.length - nH}`, 60, yy); yy += 4;
+    yy = table(doc, yy, ['No', 'Nama Siswa', 'Status'], rows.map((x, k) => [k + 1, x[0], ST_LABEL[x[1]] || x[1]]).concat(r.trial ? [['', r.trial, 'Trial']] : []), { didParseCell: d => { if (d.section === 'body' && d.column.index === 2) d.cell.styles.textColor = d.cell.raw === 'Hadir' ? OK : d.cell.raw === 'Trial' ? BLUE : BAD; } });
+    if ((r.achievements || []).length) { yy = section(doc, yy, 'Kemampuan Baru Dikuasai'); doc.setFontSize(10); doc.setTextColor(...INK); doc.setFont('helvetica', 'normal'); r.achievements.forEach(a => { const ln = doc.splitTextToSize('• ' + a, W - 34); doc.text(ln, 18, yy); yy += 5.2 * ln.length; }); yy += 3; }
+    yy = section(doc, yy, 'C. Foto Kegiatan');
+    yy = photos(doc, yy, r.photos || [], 4, 54);
+    signs(doc, yy, [{ title: `Pelatih Renang ${clubName()}`, img: coachSig(), name: r.author || o.coach }, { title: `Management ${clubName()}`, img: mgmt().management, name: o.mgmtName }]);
+  });
+  footer(doc, `${clubName()} — Laporan Siklus ${cy.k} ${c.name} — Dibuat ${made}`);
+  doc.save(`laporan-siklus-${cy.k}-${slug(c.name)}.pdf`);
+  toast('PDF laporan siklus diunduh');
+}
+
+// ================= 2. RAPORT SISWA (orang tua) =================
+function tabRaport(box, ctx) {
+  pickers(box, ctx, (c, cy, out) => {
+    const studs = cycleStudents(c, cy, ctx.att, ctx.students);
+    const noteKey = s => `sp_raport_${c.id}_${cy.k}_${s.id}`;
+    const getNote = s => { try { return localStorage.getItem(noteKey(s)) || ''; } catch { return ''; } };
+    out.innerHTML = `<div class="card"><div class="card-h"><h2>Raport ${esc(c.name)} — Siklus ${cy.k}</h2><button class="btn pri sm" id="all">${ic('file-down')} Unduh semua (1 PDF)</button></div>
+      <p class="muted small" style="margin-top:0">Isi catatan pelatih (opsional) lalu unduh PDF. Tombol WA membuka chat orang tua berisi ringkasan raport — lampirkan PDF-nya di WhatsApp.</p>
+      <div class="list">${studs.map(s => { const d = raportData(s, c, cy, ctx); return `<div class="card" style="padding:.8rem"><div class="row gap" style="flex-wrap:nowrap">${avatar(s.name, 'sm')}<div class="grow" style="flex:1;min-width:0"><b>${esc(s.name)}</b><div class="muted small">Hadir ${d.nH}/${cy.reps.length} · ${d.newSkills.length} kemampuan baru · ${esc(d.lv ? d.lv.name : 'Belum ada level')}</div></div></div>
+        <label class="f" style="margin-top:.5rem"><span>Catatan pelatih</span><textarea rows="2" data-note="${s.id}" placeholder="${esc(autoNote(s, d))}">${esc(getNote(s))}</textarea></label>
+        <div class="row gap" style="margin-top:.5rem"><button class="btn ghost sm" data-pdf="${s.id}">${ic('file-down')} PDF</button>${s.parentPhone ? `<a class="btn wa sm" data-wa="${s.id}" target="_blank" rel="noopener" href="#">${ic('message-circle')} Kirim WA</a>` : '<span class="muted small">Belum ada no. WA orang tua</span>'}</div></div>`; }).join('') || empty('Belum ada siswa tercatat di siklus ini', 'users')}</div></div>`;
+    paint();
+    const noteOf = s => { const t = $(`[data-note="${s.id}"]`, out); return (t && t.value.trim()) || autoNote(s, raportData(s, c, cy, ctx)); };
+    out.addEventListener('input', e => { const id = e.target.dataset.note; if (!id) return; const s = studs.find(x => x.id === id); try { localStorage.setItem(noteKey(s), e.target.value); } catch { } });
+    out.addEventListener('click', e => {
+      const p = e.target.closest('[data-pdf]'), w = e.target.closest('[data-wa]');
+      if (p) { const s = studs.find(x => x.id === p.dataset.pdf); busy(p, () => pdfRaport([s], c, cy, ctx, noteOf)); }
+      if (w) { const s = studs.find(x => x.id === w.dataset.wa); w.href = waLink(s.parentPhone, raportWa(s, c, cy, raportData(s, c, cy, ctx), noteOf(s))); }
+    });
+    $('#all', out).onclick = e => { if (!studs.length) return toast('Tidak ada siswa', 'err'); busy(e.currentTarget, () => pdfRaport(studs, c, cy, ctx, noteOf)); };
+  }, 'rp');
+}
+
+function raportData(s, c, cy, ctx) {
+  const st = cy.reps.map(r => ({ r, v: statusOf(s.id, r, ctx.att) }));
+  const nH = st.filter(x => x.v === 'H').length;
+  const levels = [...ctx.levels].sort(byOrder);
+  const lv = levels.find(l => l.id === (s.levelId || c.levelId));
+  const compName = {}; levels.forEach(l => (l.competencies || []).forEach(k => { compName[k.id] = { name: k.name, level: l.name }; }));
+  const sk = s.skills || {};
+  const newSkills = Object.entries(sk).filter(([id, d]) => d >= cy.from && d <= cy.until && compName[id]).map(([id, d]) => ({ ...compName[id], d }));
+  const lvComp = lv ? (lv.competencies || []) : []; const lvDone = lvComp.filter(k => sk[k.id]).length;
+  const mats = [...new Set(st.filter(x => x.v === 'H').flatMap(x => x.r.materials || []))];
+  const pics = st.filter(x => x.v === 'H').flatMap(x => x.r.photos || []).slice(0, 2);
+  return { st, nH, lv, lvComp, lvDone, newSkills, mats, pics, pct: cy.reps.length ? Math.round(nH / cy.reps.length * 100) : 0 };
+}
+const autoNote = (s, d) => d.pct >= 75
+  ? `${s.name.split(' ')[0]} rajin hadir dan mengikuti latihan dengan baik. Pertahankan semangatnya dan terus berlatih pernapasan di rumah.`
+  : `${s.name.split(' ')[0]} perlu lebih rutin hadir agar perkembangan kemampuannya lebih cepat. Kami tunggu di sesi berikutnya!`;
+const raportWa = (s, c, cy, d, note) => [
+  `Assalamu'alaikum Bapak/Ibu ${s.parentName || ''} 🙏`, '',
+  `Berikut *raport perkembangan ${s.name}* di ${clubName()}:`, '',
+  `📘 Kelas: ${c.name} (Siklus ${cy.k}, ${tglS(cy.from)} – ${tglS(cy.until)})`,
+  `✅ Kehadiran: ${d.nH}/${cy.reps.length} sesi (${d.pct}%)`,
+  `🏊 Level: ${d.lv ? `${d.lv.name} — ${d.lvDone}/${d.lvComp.length} kompetensi` : '-'}`,
+  ...(d.newSkills.length ? ['', '⭐ *Kemampuan baru dikuasai:*', ...d.newSkills.map(k => `• ${k.name}`)] : []),
+  ...(d.mats.length ? ['', '📝 *Materi yang dipelajari:*', ...d.mats.slice(0, 8).map((m, i) => `${i + 1}. ${m}`)] : []),
+  '', `💬 *Catatan pelatih:* ${note}`, '',
+  'Raport lengkap (PDF) kami lampirkan. Terima kasih 🙏', '', `*${S.profile.name}*`, clubName()
+].join('\n');
+
+async function pdfRaport(studs, c, cy, ctx, noteOf) {
+  const doc = await newPdf(); const W = doc.internal.pageSize.getWidth();
+  studs.forEach((s, idx) => {
+    if (idx) doc.addPage();
+    const d = raportData(s, c, cy, ctx);
+    let y = band(doc, 'RAPORT PERKEMBANGAN SISWA', clubName(), `Siklus ${cy.k} · ${tglS(cy.from)} – ${tglS(cy.until)}`);
+    y = infoBox(doc, y, [['Nama Siswa', s.name], ['Kelas', `${c.name} (${c.category || s.category || '-'})`], ['Umur', s.age ? s.age + ' tahun' : '-'], ['Jadwal', `${DAYS[c.day]}, ${c.start}–${c.end}`], ['Level', d.lv ? d.lv.name : '-'], ['Pelatih', c.coach || S.profile.name], ['Siklus siswa', s.cycle ? `Ke-${cycleAt(s, cy.until)}` : `Ke-${cy.k}`], ['Orang tua', s.parentName || '-']]);
+    y = section(doc, y, 'A. Kehadiran');
+    y = table(doc, y, [...d.st.map((x, i) => `Sesi ${i + 1}
+${tglS(x.r.date)}`), 'Kehadiran'], [[...d.st.map(x => ST_LABEL[x.v] || '-'), `${d.pct}% (${d.nH}/${cy.reps.length})`]], { styles: { halign: 'center', fontSize: 9, cellPadding: 2.4, textColor: INK }, didParseCell: q => { if (q.section === 'body') q.cell.styles.textColor = q.cell.raw === 'Hadir' ? OK : q.cell.raw === '-' ? MUT : String(q.cell.raw).includes('%') ? BLUE : BAD; if (q.section === 'body' && String(q.cell.raw).includes('%')) q.cell.styles.fontStyle = 'bold'; } });
+    y = section(doc, y, 'B. Perkembangan Kemampuan');
+    if (d.lv) {
+      doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...INK); doc.text(`${d.lv.name}: ${d.lvDone} dari ${d.lvComp.length} kompetensi dikuasai`, 14, y);
+      const bw = W - 28, pct = d.lvComp.length ? d.lvDone / d.lvComp.length : 0; doc.setFillColor(226, 232, 240); doc.roundedRect(14, y + 2.5, bw, 3.5, 1.5, 1.5, 'F'); if (pct) { doc.setFillColor(...BLUE2); doc.roundedRect(14, y + 2.5, bw * pct, 3.5, 1.5, 1.5, 'F'); } y += 11;
+      // kompetensi dua kolom; "(baru)" = baru dikuasai di siklus ini
+      const isNew = id => { const dt = (s.skills || {})[id]; return dt && dt >= cy.from && dt <= cy.until; };
+      const cell = (k, i) => k ? [`${i + 1}. ${k.name}${isNew(k.id) ? ' (baru)' : ''}`, (s.skills || {})[k.id] ? 'Dikuasai' : 'Dilatih'] : ['', ''];
+      const half = Math.ceil(d.lvComp.length / 2);
+      const body = Array.from({ length: half }, (_, r) => [...cell(d.lvComp[r], r), ...cell(d.lvComp[r + half], r + half)]);
+      y = table(doc, y, ['Kompetensi', 'Status', 'Kompetensi', 'Status'], body, { styles: { fontSize: 8.5, cellPadding: 1.8, textColor: INK }, columnStyles: { 1: { cellWidth: 20 }, 3: { cellWidth: 20 } }, didParseCell: q => { if (q.section === 'body' && (q.column.index === 1 || q.column.index === 3)) q.cell.styles.textColor = q.cell.raw === 'Dikuasai' ? OK : MUT; } });
+    } else { doc.setFontSize(10); doc.setTextColor(...MUT); doc.text('Level belum ditetapkan.', 14, y); y += 8; }
+    if (d.newSkills.length) { doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(...OK); doc.text(`${d.newSkills.length} kemampuan baru dikuasai di siklus ini (bertanda "baru")`, 14, y - 3); y += 3; }
+    y = section(doc, y, 'C. Materi yang Dipelajari');
+    doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...INK);
+    { const ms = d.mats.length ? d.mats : ['-']; const half = Math.ceil(ms.length / 2), colW = (W - 36) / 2; let y2 = y; ms.forEach((m, k) => { const col = ms.length > 3 && k >= half ? 1 : 0; const yy = ms.length > 3 ? (col ? y2 + (k - half) * 5 : y2 + k * 5) : y + k * 5; doc.text(doc.splitTextToSize(`${k + 1}. ${m}`, colW)[0], 18 + col * (colW + 4), yy); }); y += (ms.length > 3 ? half : ms.length) * 5 + 3; }
+    y = section(doc, y, 'D. Catatan Pelatih');
+    y = ensure(doc, y, 20);
+    const nt = doc.splitTextToSize(noteOf(s), W - 36); const nh = nt.length * 5.2 + 8; doc.setFillColor(...LIGHT); doc.roundedRect(14, y - 4, W - 28, nh, 2, 2, 'F'); doc.setTextColor(...INK); doc.setFont('helvetica', 'italic'); doc.text(nt, 18, y + 1.5); y += nh + 4;
+    // foto hanya bila muat di halaman yang sama (raport tetap 1 halaman per siswa)
+    if (d.pics.length && doc.internal.pageSize.getHeight() - 18 - 54 - (y + 8) >= 36) { y = section(doc, y, 'E. Foto Kegiatan'); y = photos(doc, y, d.pics, 2, 54); }
+    signs(doc, y, [{ title: 'Pelatih,', img: coachSig(), name: c.coach || S.profile.name }, { title: 'Orang Tua / Wali,', img: '', name: s.parentName || '' }]);
+  });
+  footer(doc, `${clubName()} — Raport Siklus ${cy.k} — ${c.name}`);
+  doc.save(studs.length === 1 ? `raport-${slug(studs[0].name)}-siklus-${cy.k}.pdf` : `raport-${slug(c.name)}-siklus-${cy.k}.pdf`);
+  toast(studs.length === 1 ? 'Raport diunduh' : `${studs.length} raport diunduh dalam 1 PDF`);
+}
+
+// ================= 3. INVOICE HONOR PELATIH (ke Management) =================
+function tabHonor(box, ctx) {
+  const inv = S.settings.invoice || {}; const fee = { ...HONOR_DEF, ...(S.settings.honorFee || {}) };
+  let pref = {}; try { pref = JSON.parse(localStorage.getItem('sp_invoice_pref') || '{}'); } catch { }
+  const withRep = ctx.classes.filter(c => ctx.reports.some(r => r.classId === c.id));
+  const pick = {}; // classId → siklus
+  withRep.forEach(c => { const cys = cyclesOf(c, ctx.reports); const last = cys.filter(x => x.done).pop(); if (last) pick[c.id] = last.k; });
+  const no = `INV/HNR/${ym().replace('-', '/')}/${String(Math.floor(Math.random() * 900) + 100)}`;
+  box.innerHTML = `<form class="card form grid2" id="hf" onsubmit="return false">
+      <label class="f"><span>No. Invoice</span><input name="no" value="${esc(no)}"></label>
+      <label class="f"><span>Tanggal</span><input type="date" name="date" value="${ymd()}"></label>
+      <label class="f"><span>Kepada (Management)</span><input name="to" value="${esc(pref.to || inv.to || 'Management Apartemen Victoria Square')}"></label>
+      <label class="f"><span>Nama Pelatih</span><input name="coach" value="${esc(pref.coach || S.profile.name)}"></label>
+      <label class="f"><span>Bank</span><input name="bank" value="${esc(pref.bank || inv.bank || '')}" placeholder="CIMB Niaga"></label>
+      <label class="f"><span>No. Rekening</span><input name="number" inputmode="numeric" value="${esc(pref.number || inv.number || '')}"></label>
+      <label class="f"><span>Atas Nama</span><input name="holder" value="${esc(pref.holder || inv.holder || S.profile.name)}"></label>
+      <label class="f"><span>Perihal (kosong = otomatis)</span><input name="subject" placeholder="Honor Pelatih Kelas …"></label>
+    </form>
+    <div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Fee pelatih / siswa / siklus</h2><div class="grid3">${Object.keys(fee).map(k => `<label class="f"><span>${k}</span><input type="number" min="0" step="5000" data-fee="${k}" value="${fee[k]}"></label>`).join('')}</div></div>
+    <div id="hl" class="list" style="margin-top:1rem"></div>
+    <div class="card" style="margin-top:1rem;position:sticky;bottom:84px;z-index:5"><div class="row-between"><div><small class="muted">Total Tagihan (<span id="tc">0</span> kelas)</small><div style="font-size:1.5rem;font-weight:800" id="tt">Rp 0</div></div><button class="btn pri" id="mk">${ic('file-down')} Unduh PDF Invoice</button></div></div>`;
+  const rowsOf = () => withRep.map(c => {
+    const cys = cyclesOf(c, ctx.reports); const cy = cys.find(x => x.k === pick[c.id]);
+    if (!cy) return { c, cys, cy: null };
+    const studs = cycleStudents(c, cy, ctx.att, ctx.students);
+    const hadir = cy.reps.reduce((t, r) => t + studs.filter(s => statusOf(s.id, r, ctx.att) === 'H').length, 0);
+    const f = +fee[c.category] || 0;
+    return { c, cys, cy, studs, hadir, f, sub: f * studs.length };
+  });
+  const draw = () => {
+    const rows = rowsOf();
+    $('#hl', box).innerHTML = rows.length ? rows.map(r => `<div class="card" style="padding:.9rem"><div class="row gap" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-pick="${r.c.id}" ${r.cy ? 'checked' : ''} aria-label="Pilih ${esc(r.c.name)}" style="margin-top:4px;width:20px;height:20px">
+      <div style="flex:1;min-width:0"><b>${esc(r.c.name)}</b> <span class="badge">${esc(r.c.category || '-')}</span>
+      <label class="f" style="margin-top:.4rem"><span>Siklus</span><select data-cy="${r.c.id}">${r.cys.map(cy => `<option value="${cy.k}" ${r.cy && cy.k === r.cy.k ? 'selected' : ''}>${esc(cycleLabel(cy))}</option>`).join('')}</select></label>
+      ${r.cy ? `<div class="muted small" style="margin-top:.3rem">${r.studs.length} siswa × ${rp(r.f)} = <b style="color:var(--txt)">${rp(r.sub)}</b> · ${r.hadir} kehadiran · ${r.cy.done ? 'Selesai' : 'Berjalan'}</div><div class="muted small">${esc(r.studs.map(s => s.name).join(', '))}</div>` : ''}</div></div></div>`).join('')
+      : `<div class="card">${empty('Belum ada laporan sesi. Invoice dihitung dari sesi yang sudah dijalankan lewat "Mulai Sesi".', 'receipt')}</div>`;
+    const sel_ = rows.filter(r => r.cy);
+    $('#tc', box).textContent = sel_.length; $('#tt', box).textContent = rp(sel_.reduce((t, r) => t + r.sub, 0));
+    paint();
+  };
+  draw();
+  box.addEventListener('change', e => {
+    const p = e.target.dataset.pick, cy = e.target.dataset.cy, f = e.target.dataset.fee;
+    if (p) { if (e.target.checked) { const cys = cyclesOf(ctx.classes.find(c => c.id === p), ctx.reports); pick[p] = (cys.filter(x => x.done).pop() || cys[cys.length - 1]).k; } else delete pick[p]; draw(); }
+    if (cy) { pick[cy] = +e.target.value; draw(); }
+    if (f) { fee[f] = +e.target.value || 0; draw(); }
+  });
+  $('#mk', box).onclick = e => {
+    const rows = rowsOf().filter(r => r.cy);
+    if (!rows.length) return toast('Centang minimal satu kelas', 'err');
+    const x = Object.fromEntries(new FormData($('#hf', box)));
+    try { localStorage.setItem('sp_invoice_pref', JSON.stringify({ to: x.to, coach: x.coach, bank: x.bank, number: x.number, holder: x.holder })); } catch { }
+    busy(e.currentTarget, async () => {
+      if (isAdmin()) await saveSettings({ invoice: { ...(S.settings.invoice || {}), to: x.to, bank: x.bank, number: x.number, holder: x.holder }, honorFee: fee }).catch(() => { });
+      await pdfHonor(rows, x, fee);
+    });
+  };
+}
+
+async function pdfHonor(rows, x, fee) {
+  const doc = await newPdf(); const W = doc.internal.pageSize.getWidth();
+  const total = rows.reduce((t, r) => t + r.sub, 0);
+  const from = rows.map(r => r.cy.from).sort()[0], until = rows.map(r => r.cy.until).sort().pop();
+  const period = `${bulan(from.slice(0, 7))}${from.slice(0, 7) !== until.slice(0, 7) ? ' – ' + bulan(until.slice(0, 7)) : ''}`;
+  const subject = x.subject || `Honor Pelatih Kelas ${rows.map(r => r.c.name).join(' & ')}`;
+  // kepala
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...BLUE); doc.text(clubName().toUpperCase(), 14, 20);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text('Laporan & Tagihan Honor Pelatih Renang', 14, 26);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(...INK); doc.text('INVOICE', W - 14, 20, { align: 'right' });
+  doc.setFontSize(10); doc.setTextColor(...BLUE); doc.text(x.no, W - 14, 26, { align: 'right' });
+  // kotak penerima & pelatih
+  let y = 34; const bw = W - 28, half = bw / 2;
+  doc.setFillColor(...LIGHT); doc.roundedRect(14, y, bw, 34, 2, 2, 'F');
+  const kv = (cx, yy, k, v) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text(k, cx, yy); doc.setFont('helvetica', 'bold'); doc.setTextColor(...INK); doc.text(doc.splitTextToSize(String(v), half - 30)[0], cx + 22, yy); };
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...BLUE); doc.text('PENERIMA TAGIHAN (MANAGEMENT)', 19, y + 7); doc.text('DETAIL PELATIH', 14 + half + 4, y + 7);
+  kv(19, y + 14, 'Kepada:', x.to); kv(19, y + 20.5, 'Tanggal:', tgl(x.date).replace(/^\w+, /, '')); kv(19, y + 27, 'Perihal:', subject);
+  const usedCat = [...new Set(rows.map(r => r.c.category))];
+  kv(14 + half + 4, y + 14, 'Pelatih:', x.coach); kv(14 + half + 4, y + 20.5, 'Periode:', period); kv(14 + half + 4, y + 27, 'Honor:', usedCat.map(k => `${k} ${rp(fee[k] || 0)}`).join(' · ') + ' /siswa');
+  y += 44;
+  y = section(doc, y, '1. Rincian Pelaksanaan Kelas');
+  y = table(doc, y, ['No', 'Nama Kelas', 'Jumlah Sesi', 'Jumlah Siswa', 'Total Kehadiran', 'Status Siklus'], rows.map((r, i) => [i + 1, String(r.c.name).toLowerCase().includes(String(r.c.category).toLowerCase()) ? r.c.name : `${r.c.category} - ${r.c.name}`, `${r.cy.reps.length} / ${r.cy.per} Sesi`, `${r.studs.length} Siswa`, `${r.hadir} Hadir`, `${r.cy.done ? 'Selesai' : 'Berjalan'} (${r.cy.reps.length}/${r.cy.per}) · Siklus ${r.cy.k}`]), { columnStyles: { 0: { halign: 'center', cellWidth: 10 } } });
+  y = section(doc, y, '2. Rincian Siswa & Perhitungan Fee Pelatih');
+  y = table(doc, y, ['No', 'Nama Kelas', 'Daftar Siswa Terdaftar', 'Jumlah Siswa', 'Fee / Siswa', 'Subtotal'], rows.map((r, i) => [i + 1, r.c.name, r.studs.map(s => s.name).join(', '), r.studs.length, rp(r.f), rp(r.sub)]), { columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 3: { halign: 'center' }, 4: { halign: 'right' }, 5: { halign: 'right', fontStyle: 'bold' } } });
+  // pembayaran + total
+  y = ensure(doc, y, 50);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...BLUE); doc.text('Informasi Pembayaran:', 14, y + 6);
+  doc.setFontSize(9); [['Bank', x.bank || '-'], ['No. Rekening', x.number || '-'], ['Atas Nama', x.holder || '-']].forEach(([k, v], i) => { doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUT); doc.text(k + ':', 14, y + 13 + i * 6); doc.setFont('helvetica', 'bold'); doc.setTextColor(k === 'No. Rekening' ? BLUE[0] : INK[0], k === 'No. Rekening' ? BLUE[1] : INK[1], k === 'No. Rekening' ? BLUE[2] : INK[2]); doc.text(v, 40, y + 13 + i * 6); });
+  const tx = 14 + half + 2, th = 16 + rows.length * 5.5 + 14;
+  doc.setFillColor(...LIGHT); doc.roundedRect(tx, y, half - 2, th, 2, 2, 'F');
+  doc.setFontSize(9); rows.forEach((r, i) => { doc.setFont('helvetica', 'normal'); doc.setTextColor(...INK); doc.text(`Subtotal ${r.c.name}:`, tx + 5, y + 7 + i * 5.5); doc.setFont('helvetica', 'bold'); doc.text(rp(r.sub), tx + half - 8, y + 7 + i * 5.5, { align: 'right' }); });
+  const ty = y + 9 + rows.length * 5.5; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text('TOTAL TAGIHAN:', tx + 5, ty); doc.setFontSize(16); doc.setTextColor(...BLUE); doc.text(rp(total), tx + 5, ty + 8);
+  y += Math.max(th, 34) + 6;
+  doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text(doc.splitTextToSize(`Terbilang: ${terbilang(total)} rupiah`, W - 28), 14, y); y += 10;
+  signs(doc, y, [{ title: 'Yang Mengajukan,', img: coachSig(), name: x.coach, sub: 'Pelatih Utama' }, { title: 'Mengetahui, Management', img: mgmt().management, name: mgmt().managementName || '' }]);
+  footer(doc, `${clubName()} — Invoice ${x.no}`);
+  doc.save(`invoice-honor-${x.no.replace(/\//g, '-')}.pdf`);
+  toast('PDF invoice honor diunduh');
+}
+
+// ================= 4. INVOICE IURAN (orang tua) =================
+async function tabIuran(box, ctx) {
+  const pays = await list('payments').catch(() => []);
+  let month = ym();
+  const draw = () => {
+    const mp = pays.filter(p => (p.month || String(p.date).slice(0, 7)) === month);
+    const paid = sid => mp.find(p => p.studentId === sid && p.status === 'Lunas');
+    const rows = ctx.students.filter(s => (s.status || 'Aktif') === 'Aktif').sort(sortName).map(s => ({ s, p: paid(s.id), t: tariffOf(s, S.settings), c: ctx.classes.find(c => c.id === s.classId) }));
+    const unpaid = rows.filter(r => !r.p);
+    box.innerHTML = `<div class="card form grid2"><label class="f"><span>Bulan tagihan</span><input type="month" id="im" value="${month}"></label><div class="f"><span>&nbsp;</span><button class="btn pri" id="ia" ${unpaid.length ? '' : 'disabled'}>${ic('file-down')} PDF semua yang belum bayar (${unpaid.length})</button></div></div>
+      <p class="muted small">Nominal mengikuti tarif di Pengaturan (kelas × penghuni / non-penghuni). Status Lunas diambil dari menu Keuangan.</p>
+      <div class="list">${rows.map(({ s, p, t, c }) => `<div class="item">${avatar(s.name, 'sm')}<div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc(c ? c.name : s.category || '-')} · ${residentLabel(s)} · ${rp(p ? p.amount : t)} · <b style="color:${p ? 'var(--ok)' : 'var(--bad)'}">${p ? 'Lunas' : 'Belum bayar'}</b></div></div>
+        <button class="icon-btn" data-iv="${s.id}" title="Invoice PDF" aria-label="Invoice ${esc(s.name)}">${ic('file-down')}</button>${s.parentPhone ? `<a class="icon-btn" target="_blank" rel="noopener" href="${waLink(s.parentPhone, iuranWa(s, t, month, c, p))}" title="Kirim via WA" aria-label="Kirim tagihan ${esc(s.name)} via WA">${ic('message-circle')}</a>` : ''}</div>`).join('') || empty('Belum ada siswa aktif', 'users')}</div>`;
+    paint();
+    $('#im', box).onchange = e => { month = e.target.value || ym(); draw(); };
+    $$('[data-iv]', box).forEach(b => b.onclick = () => { const r = rows.find(x => x.s.id === b.dataset.iv); busy(b, () => pdfIuran([r], month)); });
+    $('#ia', box).onclick = e => busy(e.currentTarget, () => pdfIuran(unpaid, month));
+  };
+  draw();
+}
+const iuranWa = (s, t, month, c, p) => {
+  const b = S.settings.bank || {};
+  return [`Assalamu'alaikum Bapak/Ibu ${s.parentName || ''} 🙏`, '', `Berikut *tagihan iuran les renang* ${clubName()}:`, '',
+    `👤 Siswa: *${s.name}*`, `🏊 Kelas: ${c ? c.name : s.category} (${s.category || '-'}, ${residentLabel(s).toLowerCase()})`, `📅 Periode: ${bulan(month)} — 4x pertemuan`, `💰 Jumlah: *${rp(p ? p.amount : t)}*`, `📌 Status: ${p ? 'LUNAS ✅ — terima kasih!' : 'Belum dibayar'}`,
+    ...(!p && b.number ? ['', `Transfer ke *${b.name} ${b.number}* a.n. ${b.holder}`] : []), '', 'Invoice PDF terlampir. Terima kasih 🙏', clubName()].join('\n');
+};
+
+async function pdfIuran(rows, month) {
+  const doc = await newPdf(); const W = doc.internal.pageSize.getWidth(); const b = S.settings.bank || {};
+  rows.forEach(({ s, p, t, c }, idx) => {
+    if (idx) doc.addPage();
+    const amount = p ? +p.amount : t;
+    const no = `INV/SPP/${month.replace('-', '')}/${s.id.slice(-5).toUpperCase()}`;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...BLUE); doc.text(clubName().toUpperCase(), 14, 20);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text('Tagihan Iuran Les Renang', 14, 26);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(...INK); doc.text('INVOICE', W - 14, 20, { align: 'right' });
+    doc.setFontSize(10); doc.setTextColor(...BLUE); doc.text(no, W - 14, 26, { align: 'right' });
+    let y = infoBox(doc, 34, [['Kepada', `Orang tua / wali ${s.parentName || ''}`.trim()], ['Tanggal', tgl(ymd()).replace(/^\w+, /, '')], ['Nama Siswa', s.name], ['Periode', bulan(month)], ['Kelas', c ? `${c.name} · ${DAYS[c.day]} ${c.start}` : (s.category || '-')], ['Status hunian', residentLabel(s)]]);
+    y = section(doc, y, 'Rincian Tagihan');
+    y = table(doc, y, ['No', 'Keterangan', 'Periode', 'Jumlah'], [[1, `Iuran les renang kelas ${s.category || '-'} (${residentLabel(s).toLowerCase()}) — 4x pertemuan @60 menit`, bulan(month), rp(amount)], [{ content: 'TOTAL', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } }, { content: rp(amount), styles: { fontStyle: 'bold' } }]], { columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 3: { halign: 'right', cellWidth: 34 } } });
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text(doc.splitTextToSize(`Terbilang: ${terbilang(amount)} rupiah`, W - 28), 14, y - 1); y += 8;
+    // status
+    doc.setFillColor(...(p ? [220, 252, 231] : [254, 226, 226])); doc.roundedRect(14, y, 60, 14, 2, 2, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...(p ? OK : BAD)); doc.text(p ? 'LUNAS' : 'BELUM LUNAS', 44, y + 9, { align: 'center' });
+    if (p) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text(`Dibayar ${tglS(p.date)} · ${p.method || ''}`, 80, y + 9); }
+    else if (b.number) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text('Mohon transfer ke:', 80, y + 5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...INK); doc.text(`${b.name || ''} ${b.number} a.n. ${b.holder || ''}`, 80, y + 11); }
+    y += 24;
+    signs(doc, y, [{ title: 'Hormat kami,', img: mgmt().management, name: mgmt().managementName || clubName() }]);
+  });
+  footer(doc, `${clubName()} — Invoice Iuran ${bulan(month)}`);
+  doc.save(rows.length === 1 ? `invoice-iuran-${slug(rows[0].s.name)}-${month}.pdf` : `invoice-iuran-${month}.pdf`);
+  toast(rows.length === 1 ? 'Invoice diunduh' : `${rows.length} invoice diunduh dalam 1 PDF`);
+}
+
+// ================= alat bantu PDF =================
+function band(doc, title, left, right) {
+  const W = doc.internal.pageSize.getWidth();
+  doc.setFillColor(...BLUE); doc.rect(0, 0, W, 30, 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text(title, 14, 15);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(String(left || ''), 14, 23); if (right) doc.text(String(right), W - 14, 23, { align: 'right' });
+  doc.setTextColor(...INK);
+  return 38;
+}
+function infoBox(doc, y, pairs) {
+  const W = doc.internal.pageSize.getWidth(); const half = (W - 28) / 2; const rowsN = Math.ceil(pairs.length / 2); const h = rowsN * 7.5 + 6;
+  doc.setFillColor(...LIGHT); doc.roundedRect(14, y, W - 28, h, 2.5, 2.5, 'F');
+  pairs.forEach(([k, v], i) => { const x = 20 + (i % 2) * half, yy = y + 8 + Math.floor(i / 2) * 7.5; doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text(k + ':', x, yy); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...(k === 'Siklus' ? BLUE2 : INK)); doc.text(doc.splitTextToSize(String(v ?? '-'), half - 34)[0] || '-', x + 26, yy); });
+  doc.setTextColor(...INK);
+  return y + h + 7;
+}
+function ensure(doc, y, need) { const H = doc.internal.pageSize.getHeight(); if (y + need > H - 18) { doc.addPage(); return 20; } return y; }
+function section(doc, y, title) {
+  const W = doc.internal.pageSize.getWidth(); y = ensure(doc, y, 22);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...BLUE); doc.text(title, 14, y);
+  doc.setDrawColor(...BLUE2); doc.setLineWidth(0.4); doc.line(14, y + 2, W - 14, y + 2); doc.setTextColor(...INK);
+  return y + 8;
+}
+function table(doc, y, head, body, opt = {}) {
+  doc.autoTable({ startY: y, head: [head], body, theme: 'plain', styles: { fontSize: 9, cellPadding: 2.4, font: 'helvetica', textColor: INK, lineColor: [226, 232, 240], lineWidth: { bottom: 0.2 } }, headStyles: { fillColor: BLUE, textColor: 255, fontStyle: 'bold' }, alternateRowStyles: { fillColor: [246, 249, 252] }, margin: { left: 14, right: 14, top: 20 }, ...opt });
+  return doc.lastAutoTable.finalY + 8;
+}
+function photos(doc, y, ps, max, reserve = 0) {
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  const list_ = ps.slice(0, max); if (!list_.length) { doc.setFontSize(9); doc.setTextColor(...MUT); doc.setFont('helvetica', 'italic'); doc.text('Tidak ada foto pada sesi ini.', 14, y); return y + 8; }
+  const gap = 5; let w = (W - 28 - gap) / 2, h = w * 0.68;
+  // perkecil foto agar tanda tangan tetap di halaman yang sama (minimal tinggi 32 mm)
+  if (reserve) { const rows = Math.ceil(list_.length / 2), avail = H - 18 - reserve - y; if (rows * (h + gap) > avail) { const h2 = avail / rows - gap; if (h2 >= 32) { h = h2; w = h / 0.68; } } }
+  const x0 = 14 + ((W - 28) - (w * 2 + gap)) / 2;
+  list_.forEach((p, k) => {
+    if (k % 2 === 0) y = ensure(doc, y, h + 4);
+    const x = x0 + (k % 2) * (w + gap);
+    try { const pr = doc.getImageProperties(p); const r = Math.min(w / pr.width, h / pr.height); const iw = pr.width * r, ih = pr.height * r; doc.setFillColor(241, 245, 249); doc.rect(x, y, w, h, 'F'); doc.addImage(p, imgFmt(p), x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); } catch { }
+    if (k % 2 === 1 || k === list_.length - 1) y += h + gap;
+  });
+  return y + 2;
+}
+function signs(doc, y, blocks) {
+  const W = doc.internal.pageSize.getWidth(); y = ensure(doc, y + 2, 36);
+  const colW = (W - 28) / blocks.length;
+  blocks.forEach(b => {
+    const i = blocks.indexOf(b); const cx = 14 + colW * i + colW / 2;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...INK); doc.text(b.title, cx, y, { align: 'center' });
+    if (b.img) { try { doc.addImage(b.img, imgFmt(b.img), cx - 20, y + 2.5, 40, 17); } catch { } }
+    doc.setDrawColor(148, 163, 184); doc.setLineWidth(0.3); doc.line(cx - 32, y + 22, cx + 32, y + 22);
+    doc.text(b.name || ' ', cx, y + 27, { align: 'center' });
+    if (b.sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text(b.sub, cx, y + 32, { align: 'center' }); }
+  });
+  return y + 36;
+}
+function footer(doc, text) {
+  const n = doc.getNumberOfPages(); const W = doc.internal.pageSize.getWidth(); const H = doc.internal.pageSize.getHeight();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3); doc.line(14, H - 13, W - 14, H - 13); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUT); doc.text(text, 14, H - 8); doc.text(`Halaman ${i} dari ${n}`, W - 14, H - 8, { align: 'right' }); }
+}
