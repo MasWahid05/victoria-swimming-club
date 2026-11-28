@@ -116,10 +116,11 @@ main.wrap{margin-top:-60px;padding-bottom:48px;display:grid;gap:1rem}
 </main>
 
 <script type="module">
-import { firebaseConfig } from './assets/js/config.js?v=20261128b';
+import { firebaseConfig } from './assets/js/config.js?v=20261128c';
 const $ = s => document.querySelector(s);
 const LIVE = firebaseConfig.apiKey && !/GANTI/.test(firebaseConfig.apiKey);
 const key = new URLSearchParams(location.search).get('k') || '';
+const GENERAL = !key; // tanpa kunci = tautan umum untuk grup WhatsApp
 const f = $('#bf');
 const FIELDS = ['name', 'grade', 'age', 'gender'];
 let coachWa = '6282123919694';
@@ -133,6 +134,7 @@ if (LIVE) {
   api = {
     get: async () => { const s = await FS.getDoc(FS.doc(db, 'biodata', key)); return s.exists() ? s.data() : null; },
     save: patch => FS.updateDoc(FS.doc(db, 'biodata', key), patch),
+    add: data => FS.addDoc(FS.collection(db, 'biodata'), data),
     wa: async () => { try { const s = await FS.getDoc(FS.doc(db, 'public', 'landing')); const p = s.exists() && s.data().profile; if (p && p.wa) coachWa = p.wa; } catch { } }
   };
 } else {
@@ -141,6 +143,7 @@ if (LIVE) {
   api = {
     get: async () => ((load().biodata || {})[key]) || null,
     save: async patch => { const d = load(); d.biodata = d.biodata || {}; d.biodata[key] = { ...d.biodata[key], ...patch }; localStorage.setItem(LK, JSON.stringify(d)); },
+    add: async data => { const d = load(); d.biodata = d.biodata || {}; d.biodata['u' + Date.now().toString(36)] = data; localStorage.setItem(LK, JSON.stringify(d)); },
     wa: async () => { }
   };
 }
@@ -157,6 +160,7 @@ f.addEventListener('input', e => e.target.classList.remove('bad'));
 
 let doc = null;
 async function init() {
+  if (GENERAL) { $('#loading').hidden = true; f.hidden = false; $('#edit').textContent = 'Isi untuk peserta lain'; api.wa(); return; }
   if (!/^[a-z0-9]{16,40}$/.test(key)) return showBad();
   try { doc = await api.get(); } catch (e) { console.warn(e); doc = null; }
   if (!doc || doc.status === 'ditutup') return showBad();
@@ -191,7 +195,8 @@ f.onsubmit = async e => {
   err.hidden = true;
   const btn = $('#send'); btn.disabled = true; btn.textContent = 'Mengirim…';
   try {
-    await api.save({ data: v, status: 'terisi', filledAt: new Date().toISOString() });
+    if (GENERAL) await api.add({ data: v, status: 'terisi', source: 'umum', filledAt: new Date().toISOString() });
+    else await api.save({ data: v, status: 'terisi', filledAt: new Date().toISOString() });
     showDone(v, false);
   } catch (er) {
     console.warn(er);
@@ -202,13 +207,13 @@ f.onsubmit = async e => {
 function showDone(v, again) {
   f.hidden = true; $('#done').hidden = false;
   $('#doneMsg').textContent = again
-    ? `Biodata ${v.name || doc.studentName} sudah pernah dikirim. Bila ada yang berubah, tekan "Ubah isian".`
+    ? `Biodata ${v.name || (doc && doc.studentName) || ''} sudah pernah dikirim. Bila ada yang berubah, tekan "Ubah isian".`
     : `Biodata ${v.name} sudah kami terima dan tersimpan di data siswa Victoria Swimming Club.`;
-  const msg = `Halo Coach, saya sudah mengisi formulir biodata untuk *${v.name || doc.studentName}*. Terima kasih 🙏`;
+  const msg = `Halo Coach, saya sudah mengisi formulir biodata untuk *${v.name || (doc && doc.studentName) || ''}*. Terima kasih 🙏`;
   $('#doneWa').href = `https://wa.me/${coachWa}?text=${encodeURIComponent(msg)}`;
   $('#done').scrollIntoView({ block: 'center' });
 }
-$('#edit').onclick = () => { $('#done').hidden = true; f.hidden = false; scrollTo({ top: 0, behavior: 'smooth' }); };
+$('#edit').onclick = () => { if (GENERAL) f.reset(); $('#done').hidden = true; f.hidden = false; scrollTo({ top: 0, behavior: 'smooth' }); };
 
 init();
 </script>

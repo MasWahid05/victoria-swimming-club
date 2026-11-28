@@ -1,7 +1,7 @@
-import { S, list, saveSettings, isAdmin } from '../data.js?v=20261128b';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, rp, ymd, ym, tgl, tglS, bulan, DAYS } from '../ui.js?v=20261128b';
-import { newPdf, pdfHead, pdfTable, savePdf, pdfSign } from '../export.js?v=20261128b';
-import { terbilang } from './finance.js?v=20261128b';
+import { S, list, saveSettings, isAdmin } from '../data.js?v=20261128c';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, rp, ymd, ym, tgl, tglS, bulan, DAYS } from '../ui.js?v=20261128c';
+import { newPdf, pdfHead, pdfTable, savePdf, pdfSign } from '../export.js?v=20261128c';
+import { terbilang } from './finance.js?v=20261128c';
 
 export default async function (root) {
   const [classes, students, att] = await Promise.all([list('classes'), list('students'), list('attendance')]);
