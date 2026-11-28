@@ -1,6 +1,6 @@
-import { S, DEMO, get, set, list, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js?v=20261128d';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, fd, compressImage, rp, confirmDlg, uid } from '../ui.js?v=20261128d';
-import { fillTpl, byOrder, DEFAULT_PROFILE, DEFAULT_PROGRAM_DESC } from '../logic.js?v=20261128d';
+import { S, DEMO, get, set, list, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js?v=20261128e';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, fd, compressImage, rp, confirmDlg, uid } from '../ui.js?v=20261128e';
+import { fillTpl, byOrder, DEFAULT_PROFILE, DEFAULT_PROGRAM_DESC } from '../logic.js?v=20261128e';
 
 const TABS = [
   { k: 'profil', l: 'Profil Saya', d: 'Informasi akun & template pesan', i: 'user', all: true },
@@ -92,7 +92,7 @@ function drawPad(c) {
   return { clear: () => { g.clearRect(0, 0, c.width, c.height); dirty = false; }, data: () => dirty ? c.toDataURL('image/png') : '' };
 }
 
-async function pengguna(box) { const { team } = await import('./coaches.js?v=20261128d'); await team(box); }
+async function pengguna(box) { const { team } = await import('./coaches.js?v=20261128e'); await team(box); }
 
 async function kategori(box) {
   const cats = [...(S.settings.categories || [])];

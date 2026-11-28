@@ -91,7 +91,7 @@ section{padding:76px 0}
 .info dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:.55rem 1rem}
 .info dt{font-weight:700;color:var(--ink);display:flex;gap:.5rem;align-items:center}
 .info dd{margin:0;color:var(--mut)}
-.days{display:grid;gap:.8rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+.days{display:grid;gap:.8rem}@media(min-width:640px){.days{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .day h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--pri);margin-bottom:.6rem}
 .slot{display:flex;gap:.7rem;align-items:center;padding:.55rem 0;border-top:1px solid var(--line)}
 .slot:first-of-type{border-top:0;padding-top:0}
@@ -100,6 +100,14 @@ section{padding:76px 0}
 .slot b{color:var(--ink);font-size:.92rem}.slot .m{color:var(--mut);font-size:.78rem}
 .seat{margin-left:auto;font-size:.7rem;font-weight:700;padding:.15rem .5rem;border-radius:99px;background:#dcfce7;color:#15803d;white-space:nowrap}
 .seat.full{background:#fee2e2;color:#b91c1c}
+.seat.open{background:color-mix(in srgb,var(--line) 70%,var(--card));color:var(--mut)}
+.seat.on{background:#dbeafe;color:#1d4ed8}
+.slot .cl{display:grid;gap:.35rem;flex:1;min-width:0}
+.slot .row1{display:flex;gap:.5rem;align-items:center}
+.slot.empty b{color:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:.8rem 0 0;font-size:.8rem;color:var(--mut)}
+.legend span{display:inline-flex;align-items:center;gap:.35rem}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}.dot.open{background:#cbd5e1}.dot.on{background:#3b82f6}.dot.full{background:#ef4444}
 .why{display:grid;gap:1rem;grid-template-columns:repeat(2,1fr)}
 @media(min-width:900px){.why{grid-template-columns:repeat(5,1fr)}}
 .why .card{text-align:center;padding:1.3rem 1rem}
@@ -199,7 +207,8 @@ footer{padding:2.5rem 0 6rem;border-top:1px solid var(--line);color:var(--mut);f
   <div class="head reveal"><h2>Informasi Kelas & Jadwal</h2></div>
   <div class="info">
     <div class="card reveal"><dl id="infoList"></dl></div>
-    <div class="days" id="schedule"></div>
+    <div><div class="days" id="schedule"></div>
+      <p class="legend"><span><i class="dot open"></i>Kosong — bisa dibuka kelas baru</span><span><i class="dot on"></i>Sudah ada kelas (sisa kursi)</span><span><i class="dot full"></i>Penuh</span></p></div>
   </div>
 </div></section>
 
@@ -314,8 +323,8 @@ footer{padding:2.5rem 0 6rem;border-top:1px solid var(--line);color:var(--mut);f
 <a class="fab" data-wa="Halo, saya ingin bertanya tentang les renang Victoria Swimming Club." href="#" target="_blank" rel="noopener" aria-label="Hubungi via WhatsApp"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.4-1.5-.9-.8-1.5-1.8-1.6-2.1-.2-.3 0-.5.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg></a>
 
 <script type="module">
-import { firebaseConfig } from './assets/js/config.js?v=20261128d';
-import { DEFAULT_PROFILE } from './assets/js/logic.js?v=20261128d';
+import { firebaseConfig } from './assets/js/config.js?v=20261128e';
+import { DEFAULT_PROFILE } from './assets/js/logic.js?v=20261128e';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rb = n => Math.round((+n || 0) / 1000);
@@ -351,11 +360,18 @@ function draw(p) {
   const I = p.info || {};
   $('#infoList').innerHTML = [['⏱️ Durasi', I.duration], ['🔁 Frekuensi', I.frequency], ['🗓️ Jadwal', I.days], ['🕒 Sesi 1', I.session1], ['🕓 Sesi 2', I.session2], ['👨‍👩‍👧 Usia', I.ages], ['📶 Level', I.levelText]].filter(r => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   drawPrices();
-  const sch = (p.schedule || []).slice();
-  const byDay = {}; sch.forEach(s => (byDay[s.day] ??= []).push(s));
+  // Jadwal: semua sesi latihan (hari × sesi) + kelas yang sudah mengisinya (diperbarui otomatis dari aplikasi)
+  const classes = (p.schedule || []).filter(s => s.category);
+  const slots = {};
+  DEFAULT_PROFILE.schedule.forEach(s => { slots[s.day + '|' + s.start] = { day: s.day, start: s.start, end: s.end, name: s.name, cls: [] }; });
+  classes.forEach(c => { const k = c.day + '|' + c.start; (slots[k] ??= { day: c.day, start: c.start, end: c.end, name: 'Sesi', cls: [] }).cls.push(c); });
+  const byDay = {}; Object.values(slots).forEach(s => (byDay[s.day] ??= []).push(s));
   const days = Object.keys(byDay).map(Number).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
-  $('#schedule').innerHTML = days.map(d => `<div class="card day"><h3>${DAYS[d]}</h3>${byDay[d].sort((a, b) => String(a.start).localeCompare(b.start)).map(s => { const full = s.capacity && s.filled >= s.capacity;
-    return `<div class="slot"><div class="time">${esc(s.start)}<small>${esc(s.end)}</small></div><div><b>${esc(s.name)}</b>${s.category || s.level ? `<div class="m">${esc([s.category, s.level].filter(Boolean).join(' · '))}</div>` : ''}</div>${s.capacity ? `<span class="seat ${full ? 'full' : ''}">${full ? 'Penuh' : `Sisa ${s.capacity - (s.filled || 0)}`}</span>` : ''}</div>`; }).join('')}</div>`).join('');
+  const seat = c => { if (!c.capacity) return '<span class="seat on">Terisi</span>'; const left = c.capacity - (c.filled || 0); return left <= 0 ? '<span class="seat full">Penuh</span>' : `<span class="seat on">Sisa ${left}</span>`; };
+  $('#schedule').innerHTML = days.map(d => `<div class="card day"><h3>${DAYS[d]}</h3>${byDay[d].sort((a, b) => String(a.start).localeCompare(b.start)).map(s =>
+    `<div class="slot ${s.cls.length ? '' : 'empty'}"><div class="time">${esc(s.start)}<small>${esc(s.end)}</small></div>${s.cls.length
+      ? `<div class="cl">${s.cls.map(c => `<div class="row1"><div style="flex:1;min-width:0"><b>${esc(c.category)}</b><div class="m">${esc(c.level || c.name)}</div></div>${seat(c)}</div>`).join('')}</div>`
+      : `<div style="flex:1"><b>${esc(s.name)}</b><div class="m">Belum ada kelas</div></div><span class="seat open">Kosong</span>`}</div>`).join('')}</div>`).join('');
   $('#dayList').textContent = I.days || days.map(d => DAYS[d]).join(', ');
   $('#levels').innerHTML = (p.levels || []).map((l, i) => `<div class="lvl"><div class="medal">🏅</div><small>LEVEL ${i + 1}</small><b>${esc(String(l.name).replace(/^Level \d+ — /, ''))}</b><span>${esc(l.badge || '')}</span></div>`).join('');
 }

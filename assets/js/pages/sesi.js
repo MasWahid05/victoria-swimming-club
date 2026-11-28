@@ -1,8 +1,8 @@
 // MULAI SESI — satu layar untuk satu latihan: absen → materi → penilaian → foto → laporan WA
-import { S, list, get, add, set, update } from '../data.js?v=20261128d';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, DAYS, compressImage, copyText, modal, waLink } from '../ui.js?v=20261128d';
-import { sortName, levelOf, nextLevel } from '../logic.js?v=20261128d';
-import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261128d';
+import { S, list, get, add, set, update } from '../data.js?v=20261128e';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, DAYS, compressImage, copyText, modal, waLink } from '../ui.js?v=20261128e';
+import { sortName, levelOf, nextLevel } from '../logic.js?v=20261128e';
+import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261128e';
 
 export const reportText = r => {
   const L = [`*LAPORAN LATIHAN — ${String(S.settings.name || '').toUpperCase()}*`, `${r.className} · ${r.label || tgl(r.date)}`, '', `*Kehadiran (${(r.present || []).length} siswa)*`];

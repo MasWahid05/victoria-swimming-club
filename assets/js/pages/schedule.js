@@ -1,7 +1,8 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128d';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128d';
-import { byOrder, genSessions, timeSort, sortName, ST } from '../logic.js?v=20261128d';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128d';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128e';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128e';
+import { byOrder, genSessions, timeSort, sortName, ST } from '../logic.js?v=20261128e';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128e';
+import { board, syncSoon } from './kelasboard.js?v=20261128e';
 
 export default async function render(root) {
   const [classes, students, levels, att] = await Promise.all([list('classes'), list('students'), list('levels'), list('attendance')]);
@@ -10,6 +11,7 @@ export default async function render(root) {
   let day = 'all';
   const today = ymd();
   root.innerHTML = pageHead('Jadwal Kelas', `${classes.length} kelas terjadwal`, `
+    <button class="btn wa" id="kb">${ic('move')} Atur Siswa ke Kelas</button>
     <button class="btn ghost" id="dl">${ic('download')} Unduh Daftar</button>
     <button class="btn ghost" id="ics">${ic('calendar-plus')} Sync ke Kalender</button>
     ${isAdmin() ? `<button class="btn pri" id="addC">${ic('plus')} Tambah Kelas</button>` : ''}`) +
@@ -48,6 +50,7 @@ export default async function render(root) {
     if (b.dataset.a === 'att') attendanceModal(c, members(c), again);
   };
   const ac = $('#addC', root); if (ac) ac.onclick = () => classForm(null, levels, again);
+  $('#kb', root).onclick = () => board(root, again);
   $('#ics', root).onclick = () => { if (!classes.length) return toast('Belum ada kelas', 'err'); toIcs(classes.filter(c => c.status !== 'Selesai'), lvName); toast('File kalender (.ics) diunduh — buka untuk menambahkan ke Google/Apple Calendar'); };
   $('#dl', root).onclick = e => busy(e.currentTarget, async () => {
     const doc = await newPdf('l'); let y = pdfHead(doc, 'Daftar Jadwal Kelas', tgl(ymd()));
@@ -111,10 +114,10 @@ export function classForm(c, levels, done) {
     const d = fd(f); const dates = d.dates.split(/\s+/).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
     delete d.dates;
     const data = { ...d, day: +d.day, capacity: +d.capacity || 0, totalSessions: +d.totalSessions || dates.length, sessionDates: dates };
-    busy(e.currentTarget, async () => { if (c) await update('classes', c.id, data); else await add('classes', data); m.close(); toast('Kelas disimpan'); done(); });
+    busy(e.currentTarget, async () => { if (c) await update('classes', c.id, data); else await add('classes', data); m.close(); toast('Kelas disimpan'); syncSoon(); done(); });
   };
   const cd = $('#cd', m.el);
-  if (cd) cd.onclick = async () => { if (await confirmDlg(`Hapus kelas ${c.name}? Siswa tetap ada, hanya keluar dari kelas ini.`)) busy(cd, async () => { await remove('classes', c.id); m.close(); toast('Kelas dihapus'); done(); }); };
+  if (cd) cd.onclick = async () => { if (await confirmDlg(`Hapus kelas ${c.name}? Siswa tetap ada, hanya keluar dari kelas ini.`)) busy(cd, async () => { await remove('classes', c.id); for (const s of await list('students', [['classId', '==', c.id]]).catch(() => [])) await update('students', s.id, { classId: '' }).catch(() => { }); m.close(); toast('Kelas dihapus'); syncSoon(); done(); }); };
 }
 
 function memberModal(c, students, done) {
@@ -134,7 +137,7 @@ function memberModal(c, students, done) {
       if (box.checked && s.classId !== c.id) await update('students', s.id, { classId: c.id, category: c.category, levelId: s.levelId || c.levelId || '' });
       if (!box.checked && s.classId === c.id) await update('students', s.id, { classId: '' });
     }
-    m.close(); toast('Daftar siswa kelas diperbarui'); done();
+    m.close(); toast('Daftar siswa kelas diperbarui'); syncSoon(); done();
   });
 }
 

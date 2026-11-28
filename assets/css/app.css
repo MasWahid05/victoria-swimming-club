@@ -332,3 +332,30 @@ button.comp:hover{background:var(--line-2)}
   .cls-act .btn span{display:none}
 }
 @media print{.side,.top,.bnav,.demo-bar,.head-act,.btn{display:none!important}.page{padding:0}.card{box-shadow:none}}
+/* ===== Papan Kelas (seret siswa ke kelas) ===== */
+.kb{display:grid;gap:1rem;margin-top:.6rem;align-items:start}
+@media(min-width:900px){.kb{grid-template-columns:300px 1fr}}
+.kb-pool{position:sticky;top:68px;z-index:3;background:var(--card);border:1.5px dashed color-mix(in srgb,var(--warn) 55%,var(--line));border-radius:var(--r);padding:.8rem;box-shadow:var(--sh);display:grid;gap:.6rem;max-height:40vh;overflow:auto}
+@media(min-width:900px){.kb-pool{max-height:calc(100vh - 84px)}}
+.kb-pool-h b{display:flex;align-items:center;gap:.4rem}
+.chips.sm .chip{min-height:34px;padding:.25rem .65rem;font-size:.8rem}
+.kb-list{display:flex;flex-wrap:wrap;gap:.4rem}
+@media(min-width:900px){.kb-list{display:grid}}
+.kb-chip{display:flex;align-items:center;gap:.5rem;padding:.45rem .65rem;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;min-height:44px;font-size:.88rem;max-width:100%}
+.kb-chip:hover{border-color:color-mix(in srgb,var(--pri) 45%,var(--line))}
+.kb-chip b{display:block;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-chip small{display:block;color:var(--mut);font-size:.74rem}
+.kb-chip .grow{min-width:0}
+.kb-grip{color:var(--mut);font-size:1rem;line-height:1}
+.kb-chip.sel{border-color:var(--pri);background:var(--soft);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent)}
+.kb-chip.kb-dragging{opacity:.35}
+.kb-ghost{position:fixed;left:0;top:0;z-index:999;pointer-events:none;box-shadow:0 18px 40px -12px rgba(0,0,0,.45);cursor:grabbing;opacity:.95}
+.kb-grid{display:grid;gap:.8rem}
+@media(min-width:640px){.kb-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}
+.kb-class{background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:.8rem;display:grid;gap:.6rem;box-shadow:var(--sh);transition:border-color .15s,background .15s}
+.kb-class.full{border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.kb-class-h{display:flex;gap:.7rem;align-items:center}
+.kb-drop{display:grid;gap:.35rem;min-height:56px;padding:.4rem;border-radius:12px;background:color-mix(in srgb,var(--line) 35%,transparent)}
+.kb-hint{display:flex;align-items:center;justify-content:center;gap:.4rem;color:var(--mut);font-size:.82rem;min-height:44px}
+.kb-over{border-color:var(--pri)!important;background:var(--soft)!important}
+.kb-over .kb-drop{background:color-mix(in srgb,var(--pri) 14%,transparent)}

@@ -1,8 +1,8 @@
 // Formulir biodata via WhatsApp: setiap siswa mendapat tautan unik (tanpa login)
 // Koleksi `biodata/{kunci}` → orang tua mengisi → otomatis disalin ke data siswa.
-import { S, list, set, update, add } from '../data.js?v=20261128d';
-import { $, $$, esc, ic, paint, toast, modal, waLink, avatar, rp } from '../ui.js?v=20261128d';
-import { sortName, tariffOf, cycleNow } from '../logic.js?v=20261128d';
+import { S, list, set, update, add } from '../data.js?v=20261128e';
+import { $, $$, esc, ic, paint, toast, modal, waLink, avatar, rp } from '../ui.js?v=20261128e';
+import { sortName, tariffOf, cycleNow } from '../logic.js?v=20261128e';
 
 const newKey = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return [...a].map(b => (b % 36).toString(36)).join('') + Date.now().toString(36).slice(-4); };
 export const formUrl = key => new URL('biodata.html?k=' + key, location.href).href;
