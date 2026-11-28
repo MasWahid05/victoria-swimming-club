@@ -105,6 +105,7 @@ section{padding:76px 0}
 .slot .cl{display:grid;gap:.35rem;flex:1;min-width:0}
 .slot .row1{display:flex;gap:.5rem;align-items:center}
 .slot.empty b{color:var(--mut)}
+.slot .sn{font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:.68rem;color:var(--pri)}
 .legend{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:.8rem 0 0;font-size:.8rem;color:var(--mut)}
 .legend span{display:inline-flex;align-items:center;gap:.35rem}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}.dot.open{background:#cbd5e1}.dot.on{background:#3b82f6}.dot.full{background:#ef4444}
@@ -323,8 +324,8 @@ footer{padding:2.5rem 0 6rem;border-top:1px solid var(--line);color:var(--mut);f
 <a class="fab" data-wa="Halo, saya ingin bertanya tentang les renang Victoria Swimming Club." href="#" target="_blank" rel="noopener" aria-label="Hubungi via WhatsApp"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.4-1.5-.9-.8-1.5-1.8-1.6-2.1-.2-.3 0-.5.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg></a>
 
 <script type="module">
-import { firebaseConfig } from './assets/js/config.js?v=20261128e';
-import { DEFAULT_PROFILE } from './assets/js/logic.js?v=20261128e';
+import { firebaseConfig } from './assets/js/config.js?v=20261128f';
+import { DEFAULT_PROFILE, namaSesi } from './assets/js/logic.js?v=20261128f';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rb = n => Math.round((+n || 0) / 1000);
@@ -364,13 +365,15 @@ function draw(p) {
   const classes = (p.schedule || []).filter(s => s.category);
   const slots = {};
   DEFAULT_PROFILE.schedule.forEach(s => { slots[s.day + '|' + s.start] = { day: s.day, start: s.start, end: s.end, name: s.name, cls: [] }; });
-  classes.forEach(c => { const k = c.day + '|' + c.start; (slots[k] ??= { day: c.day, start: c.start, end: c.end, name: 'Sesi', cls: [] }).cls.push(c); });
+  classes.forEach(c => { const k = c.day + '|' + c.start; (slots[k] ??= { day: c.day, start: c.start, end: c.end, cls: [] }).cls.push(c); });
   const byDay = {}; Object.values(slots).forEach(s => (byDay[s.day] ??= []).push(s));
+  // jam di luar Sesi 1 & 2 otomatis menjadi sesi baru (mis. 08.00 → Sesi Pagi 1)
+  Object.values(byDay).forEach(list => { const nm = namaSesi(list.map(s => s.start)); list.forEach(s => { s.name = nm[s.start]; }); });
   const days = Object.keys(byDay).map(Number).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
   const seat = c => { if (!c.capacity) return '<span class="seat on">Terisi</span>'; const left = c.capacity - (c.filled || 0); return left <= 0 ? '<span class="seat full">Penuh</span>' : `<span class="seat on">Sisa ${left}</span>`; };
   $('#schedule').innerHTML = days.map(d => `<div class="card day"><h3>${DAYS[d]}</h3>${byDay[d].sort((a, b) => String(a.start).localeCompare(b.start)).map(s =>
     `<div class="slot ${s.cls.length ? '' : 'empty'}"><div class="time">${esc(s.start)}<small>${esc(s.end)}</small></div>${s.cls.length
-      ? `<div class="cl">${s.cls.map(c => `<div class="row1"><div style="flex:1;min-width:0"><b>${esc(c.category)}</b><div class="m">${esc(c.level || c.name)}</div></div>${seat(c)}</div>`).join('')}</div>`
+      ? `<div class="cl"><div class="m sn">${esc(s.name)}</div>${s.cls.map(c => `<div class="row1"><div style="flex:1;min-width:0"><b>${esc(c.category)}</b><div class="m">${esc(c.level || c.name)}</div></div>${seat(c)}</div>`).join('')}</div>`
       : `<div style="flex:1"><b>${esc(s.name)}</b><div class="m">Belum ada kelas</div></div><span class="seat open">Kosong</span>`}</div>`).join('')}</div>`).join('');
   $('#dayList').textContent = I.days || days.map(d => DAYS[d]).join(', ');
   $('#levels').innerHTML = (p.levels || []).map((l, i) => `<div class="lvl"><div class="medal">🏅</div><small>LEVEL ${i + 1}</small><b>${esc(String(l.name).replace(/^Level \d+ — /, ''))}</b><span>${esc(l.badge || '')}</span></div>`).join('');

@@ -1,8 +1,8 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128e';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128e';
-import { byOrder, genSessions, timeSort, sortName, ST } from '../logic.js?v=20261128e';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128e';
-import { board, syncSoon } from './kelasboard.js?v=20261128e';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128f';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128f';
+import { byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261128f';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128f';
+import { board, syncSoon } from './kelasboard.js?v=20261128f';
 
 export default async function render(root) {
   const [classes, students, levels, att] = await Promise.all([list('classes'), list('students'), list('levels'), list('attendance')]);
@@ -45,11 +45,11 @@ export default async function render(root) {
   $('#days', root).onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; day = b.dataset.d; $$('.chip', $('#days', root)).forEach(x => x.classList.toggle('on', x === b)); draw(); };
   $('#cl', root).onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const c = classes.find(x => x.id === b.dataset.id);
-    if (b.dataset.a === 'edit') classForm(c, levels, again);
+    if (b.dataset.a === 'edit') classForm(c, levels, again, classes);
     if (b.dataset.a === 'mem') memberModal(c, students, again);
     if (b.dataset.a === 'att') attendanceModal(c, members(c), again);
   };
-  const ac = $('#addC', root); if (ac) ac.onclick = () => classForm(null, levels, again);
+  const ac = $('#addC', root); if (ac) ac.onclick = () => classForm(null, levels, again, classes);
   $('#kb', root).onclick = () => board(root, again);
   $('#ics', root).onclick = () => { if (!classes.length) return toast('Belum ada kelas', 'err'); toIcs(classes.filter(c => c.status !== 'Selesai'), lvName); toast('File kalender (.ics) diunduh — buka untuk menambahkan ke Google/Apple Calendar'); };
   $('#dl', root).onclick = e => busy(e.currentTarget, async () => {
@@ -65,7 +65,8 @@ export default async function render(root) {
   });
 }
 
-export function classForm(c, levels, done) {
+export function classForm(c, levels, done, all = []) {
+  const others = all.filter(x => !c || x.id !== c.id);
   const cats = S.settings.categories || [];
   const CAP = { Regular: 5, Private: 2, Khusus: 1 };
   const lv1 = ([...levels].sort(byOrder)[0] || {}).id || '';
@@ -99,7 +100,7 @@ export function classForm(c, levels, done) {
   const f = $('#cf', m.el);
   const gen = () => { f.dates.value = genSessions(f.startDate.value, f.day.value, f.totalSessions.value).join('\n'); };
   let autoName = !c;
-  const nameIt = () => { if (autoName) f.name.value = `${f.category.value} ${DAYS[+f.day.value]} Sesi ${f.start.value >= '16:00' ? 2 : 1}`; };
+  const nameIt = () => { if (!autoName) return; const st = f.start.value; const same = others.filter(x => +x.day === +f.day.value).map(x => x.start); f.name.value = `${f.category.value} ${DAYS[+f.day.value]} ${namaSesi([...same, st])[st] || 'Sesi'}`; };
   const markSes = () => $$('#ses button', m.el).forEach(b => b.classList.toggle('on', b.dataset.s === `${f.start.value}|${f.end.value}`));
   $('#ses', m.el).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; [f.start.value, f.end.value] = b.dataset.s.split('|'); markSes(); nameIt(); };
   f.name.oninput = () => { autoName = false; };

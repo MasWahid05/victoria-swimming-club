@@ -1,5 +1,5 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261128e';
+import { ymd, uid } from './ui.js?v=20261128f';
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 export const levelOf = (s, levels) => levels.find(l => l.id === s.levelId) || null;
@@ -45,6 +45,18 @@ export function genSessions(startDate, day, n) {
 }
 // Tarif bulanan siswa: penghuni apartemen memakai tarif khusus
 // Siklus = 4x pertemuan (1 bulan). Siklus sekarang = siklus saat mengisi + bulan yang sudah lewat sejak itu.
+// Nama sesi: jam baku = Sesi 1 / Sesi 2; jam lain = sesi baru menurut waktunya (Pagi/Siang/Sore/Malam)
+export const SESI_BAKU = { '15:00': 'Sesi 1', '16:15': 'Sesi 2' };
+export const waktuSesi = start => { const h = parseInt(String(start), 10); return h < 11 ? 'Pagi' : h < 15 ? 'Siang' : h < 18 ? 'Sore' : 'Malam'; };
+// Beri nama semua slot satu hari: [{start}] → nama urut, mis. Sesi Pagi 1, Sesi Pagi 2
+export function namaSesi(starts) {
+  const out = {}; const count = {};
+  [...new Set(starts)].sort().forEach(st => {
+    if (SESI_BAKU[st]) { out[st] = SESI_BAKU[st]; return; }
+    const w = waktuSesi(st); count[w] = (count[w] || 0) + 1; out[st] = `Sesi ${w} ${count[w]}`;
+  });
+  return out;
+}
 export const cycleNow = s => { if (!s || !s.cycle) return 0; const a = new Date(s.cycleAt || Date.now()), b = new Date(); return +s.cycle + Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0)); };
 export const tariffOf = (s, st) => +(((s && s.resident ? st.tariffsResident : st.tariffs) || {})[s && s.category]) || 0;
 export const residentLabel = s => s && s.resident ? 'Penghuni' : 'Non-penghuni';
