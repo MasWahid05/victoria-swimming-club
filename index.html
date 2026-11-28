@@ -497,7 +497,12 @@ if (LIVE) {
     es.forEach(function (e) { visible = e.intersectionRatio >= 0.5; sync(); });
   }, { threshold: [0, 0.5, 1] }).observe(document.querySelector('#video .phone'));
   // ketukan/klik pertama di mana pun di halaman → suara langsung menyala
-  function first() { if (navigator.userActivation && !navigator.userActivation.isActive) return; acted = true; if (visible) sound(); ['pointerdown', 'keydown', 'touchend'].forEach(function (n) { document.removeEventListener(n, first, true); }); }
+  // ketukan di mana saja saat video tampil → suara menyala (pendengar dilepas setelah berhasil)
+  function first() {
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    acted = true;
+    if (visible && ready) { sound(); player.playVideo(); ['pointerdown', 'keydown', 'touchend'].forEach(function (n) { document.removeEventListener(n, first, true); }); }
+  }
   ['pointerdown', 'keydown', 'touchend'].forEach(function (n) { document.addEventListener(n, first, true); });
   btn.addEventListener('click', function () { acted = true; sound(); if (ready) player.playVideo(); });
 })();
