@@ -1,12 +1,33 @@
 // Formulir biodata via WhatsApp: setiap siswa mendapat tautan unik (tanpa login)
 // Koleksi `biodata/{kunci}` → orang tua mengisi → otomatis disalin ke data siswa.
-import { S, list, set, update } from '../data.js?v=20261128a';
-import { $, $$, esc, ic, paint, toast, modal, waLink, avatar } from '../ui.js?v=20261128a';
-import { sortName } from '../logic.js?v=20261128a';
+import { S, list, set, update } from '../data.js?v=20261128b';
+import { $, $$, esc, ic, paint, toast, modal, waLink, avatar } from '../ui.js?v=20261128b';
+import { sortName } from '../logic.js?v=20261128b';
 
 const newKey = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return [...a].map(b => (b % 36).toString(36)).join('') + Date.now().toString(36).slice(-4); };
 export const formUrl = key => new URL('biodata.html?k=' + key, location.href).href;
-export const waMessage = (s, key) => `Assalamu'alaikum Bapak/Ibu ${s.parentName || ''} 🙏\n\nMohon bantuannya mengisi *biodata singkat* untuk *${s.name}* di ${(S.settings && S.settings.name) || 'Victoria Swimming Club'} (nama lengkap, kelas, jenis kelamin, umur — kurang dari 1 menit):\n\n${formUrl(key)}\n\nTerima kasih 🏊`;
+export const waMessage = (s, key) => [
+  `Assalamu'alaikum Bapak/Ibu${s.parentName ? ' ' + s.parentName : ''} 🙏`,
+  '',
+  `Dalam rangka pendataan siswa *Victoria Swimming Club*, kami mohon kesediaan Bapak/Ibu untuk mengisi *biodata singkat* ananda *${s.name}*.`,
+  '',
+  '📝 *Data yang diisi:*',
+  '1. Nama lengkap',
+  '2. Kelas',
+  '3. Jenis kelamin',
+  '4. Umur',
+  '',
+  '👉 *Klik tautan berikut (±1 menit):*',
+  formUrl(key),
+  '',
+  '_Tautan ini khusus untuk ananda, mohon tidak dibagikan._',
+  '',
+  'Terima kasih atas kerja samanya 🏊‍♂️',
+  '',
+  'Salam,',
+  '*Coach Syaifudin Wahid, M.Pd*',
+  'Victoria Swimming Club'
+].join('\n');
 
 // Salin isian yang sudah masuk ke data siswa (dipanggil saat menu Siswa dibuka)
 export async function applyFilled() {
