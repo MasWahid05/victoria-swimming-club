@@ -507,5 +507,15 @@ if (LIVE) {
   btn.addEventListener('click', function () { acted = true; sound(); if (ready) player.playVideo(); });
 })();
 </script>
+<!-- Notifikasi pendaftaran orang tua (nama asli, sudah izin) -->
+<script src="assets/notif-beli.js?v=1"></script>
+<script>NotifBeli({href:'#daftar',
+  warna:{aksen:'#1e40af',avBg:'#e8eefc',teks:'#0b1b3a',redup:'#5b6b80'},
+  items:[
+    {nama:'Ibu Fika',aksi:'telah mendaftarkan anaknya di',produk:'Kelas Renang',ket:'Orang tua perenang · Victoria Swimming Club'},
+    {nama:'Bpk. Wisnu',aksi:'telah mendaftarkan anaknya di',produk:'Kelas Renang',ket:'Orang tua perenang · Victoria Swimming Club'},
+    {nama:'Ibu Lisna',aksi:'telah mendaftarkan anaknya di',produk:'Kelas Renang',ket:'Orang tua perenang · Victoria Swimming Club'},
+    {nama:'Ibu Dewi',aksi:'telah mendaftarkan anaknya di',produk:'Kelas Renang',ket:'Orang tua perenang · Victoria Swimming Club'}
+  ]});</script>
 </body>
 </html>
