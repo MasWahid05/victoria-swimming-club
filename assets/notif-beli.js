@@ -1,5 +1,5 @@
 /* Notifikasi pembelian/pendaftaran (gaya Inveetan). Pemakaian:
-   NotifBeli({ items:[{nama, aksi, produk, ket}], href:'#', warna:{bg,teks,redup,aksen,garis}, hanyaDi:h=>true })
+   NotifBeli({ items:[{nama, aksi, produk, ket, tgl:'2026-11-28'}], href:'#', warna:{bg,teks,redup,aksen,garis}, hanyaDi:h=>true })
    Data diisi hanya dari pengguna asli yang sudah memberi izin. */
 (function () {
   window.NotifBeli = function (o) {
@@ -23,6 +23,8 @@
     document.body.appendChild(el);
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     var inisial = function (n) { return n.replace(/^((Ibu|Bapak|Bpk|Pak|Bu|Ir|Dr|Drs)\.?\s+)+/i, '').split(/[\s,]+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0].toUpperCase(); }).join(''); };
+    var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    var tgl = function (s) { var m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})/); if (!m) return s || ''; var d = Math.round((new Date(new Date().toDateString()) - new Date(+m[1], m[2] - 1, +m[3])) / 864e5), rel = d <= 0 ? 'hari ini' : d === 1 ? 'kemarin' : d < 7 ? d + ' hari lalu' : ''; return +m[3] + ' ' + BLN[m[2] - 1] + ' ' + m[1] + (rel ? ' (' + rel + ')' : ''); };
     var items = o.items.slice(), i = 0, tm, stop = false, kunci = 'nbOff:' + location.pathname;
     for (var k = items.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)), t = items[k]; items[k] = items[j]; items[j] = t; }
     try { stop = sessionStorage.getItem(kunci) === '1'; } catch (e) {}
@@ -32,7 +34,7 @@
       if (!boleh()) { el.classList.remove('show'); tm = setTimeout(tampil, 4000); return; }
       var x = items[i++ % items.length];
       el.querySelector('.nb-av').textContent = inisial(x.nama);
-      el.querySelector('.nb-tx').innerHTML = '<b>' + esc(x.nama) + '</b> ' + esc(x.aksi) + ' <span class="nb-pk">' + esc(x.produk) + '</span><small><i></i>' + esc(x.ket || '') + '</small>';
+      el.querySelector('.nb-tx').innerHTML = '<b>' + esc(x.nama) + '</b> ' + esc(x.aksi) + ' <span class="nb-pk">' + esc(x.produk) + '</span><small><i></i>' + esc([x.ket, tgl(x.tgl)].filter(Boolean).join(' · ')) + '</small>';
       el.classList.add('show');
       tm = setTimeout(function () { el.classList.remove('show'); tm = setTimeout(tampil, 9000); }, 6000);
     }
