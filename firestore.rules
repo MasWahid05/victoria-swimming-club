@@ -120,13 +120,16 @@ service cloud.firestore {
 
     // ===== CMS web pribadi (profil, PENJASKU, SuperNova) — hanya admin pemilik =====
     function cmsOwner() { return signed() && request.auth.token.email == 'syaifudinwahid05@gmail.com' && request.auth.token.email_verified == true; }
+    // Admin SuperNova: Super Admin (pemilik) + email yang didaftarkan di sn_admin
+    function snAdmin() { return cmsOwner() || (signed() && request.auth.token.email_verified == true && exists(/databases/$(database)/documents/sn_admin/$(request.auth.token.email.lower()))); }
     match /cms/{id} {
       allow read: if true;
-      allow write: if cmsOwner();
+      allow write: if cmsOwner() || (id == 'site_supernova' && snAdmin());
     }
     match /cms_assets/{id} {
       allow read: if true;
       allow write: if cmsOwner();
+      allow create: if snAdmin() && request.resource.data.site == 'supernova' && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
     }
 
     // ===== Penghitung pengunjung web pribadi (stats/profil) =====
@@ -143,8 +146,8 @@ service cloud.firestore {
     // Atlet (login Google) hanya menulis dokumennya sendiri, selalu berstatus "menunggu".
     // Hanya Coach (cmsOwner) yang menyetujui dan menyalin ke sn_publik.
     match /sn_kiriman/{uid} {
-      allow read: if cmsOwner() || (signed() && request.auth.uid == uid);
-      allow create, update: if cmsOwner() || (signed() && request.auth.uid == uid
+      allow read: if snAdmin() || (signed() && request.auth.uid == uid);
+      allow create, update: if snAdmin() || (signed() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['uid', 'email', 'nama', 'idAtlet', 'json', 'foto', 'status', 'izinOrtu', 'diperbarui'])
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
@@ -152,11 +155,22 @@ service cloud.firestore {
         && request.resource.data.izinOrtu == true
         && request.resource.data.json is string && request.resource.data.json.size() < 20000
         && request.resource.data.foto is string && request.resource.data.foto.size() < 700000);
-      allow delete: if cmsOwner() || (signed() && request.auth.uid == uid);
+      allow delete: if snAdmin() || (signed() && request.auth.uid == uid);
     }
     match /sn_publik/{id} {
       allow read: if true;
+      allow write: if snAdmin();
+    }
+    // Daftar admin: hanya Super Admin yang mengatur; tiap admin boleh membaca perannya sendiri
+    match /sn_admin/{em} {
+      allow read: if cmsOwner() || (signed() && request.auth.token.email.lower() == em);
       allow write: if cmsOwner();
+    }
+    // Riwayat aktivitas admin: hanya bisa ditambah (tidak bisa diubah/dihapus kecuali Super Admin)
+    match /sn_log/{id} {
+      allow read: if snAdmin();
+      allow create: if snAdmin() && request.resource.data.oleh == request.auth.token.email && request.resource.data.keys().hasOnly(['aksi', 'oleh', 'nama', 'waktu']);
+      allow delete: if cmsOwner();
     }
   }
 }
