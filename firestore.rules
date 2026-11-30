@@ -138,5 +138,25 @@ service cloud.firestore {
         && request.resource.data.visits == resource.data.visits + 1;
       allow delete: if cmsOwner();
     }
+
+    // ===== SuperNova Atletik: atlet mengisi profil sendiri (atlet.html) =====
+    // Atlet (login Google) hanya menulis dokumennya sendiri, selalu berstatus "menunggu".
+    // Hanya Coach (cmsOwner) yang menyetujui dan menyalin ke sn_publik.
+    match /sn_kiriman/{uid} {
+      allow read: if cmsOwner() || (signed() && request.auth.uid == uid);
+      allow create, update: if cmsOwner() || (signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'nama', 'idAtlet', 'json', 'foto', 'status', 'izinOrtu', 'diperbarui'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == 'menunggu'
+        && request.resource.data.izinOrtu == true
+        && request.resource.data.json is string && request.resource.data.json.size() < 20000
+        && request.resource.data.foto is string && request.resource.data.foto.size() < 700000);
+      allow delete: if cmsOwner() || (signed() && request.auth.uid == uid);
+    }
+    match /sn_publik/{id} {
+      allow read: if true;
+      allow write: if cmsOwner();
+    }
   }
 }
