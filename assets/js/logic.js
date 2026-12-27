@@ -1,6 +1,6 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261227d';
-import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227d';
+import { ymd, uid } from './ui.js?v=20261227e';
+import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227e';
 export { susunGaya, perBagian };
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -147,12 +147,18 @@ function peta(c, reports) {
   for (let s = 0; s < siklus; s++) out.push({ k: awal + s, i0: s * per, slots: Array.from({ length: per }, (_, j) => ({ n: j + 1, i: s * per + j, date: isi[s * per + j] ? isi[s * per + j].date : dates[s * per + j], r: isi[s * per + j] })) });
   return { per, all: out, awal };
 }
-const bentuk = (x, per) => { const reps = x.slots.filter(t => t.r).map(t => t.r); return { k: x.k, slots: x.slots, reps, per, done: reps.length >= per, from: reps.length ? reps[0].date : '', until: reps.length ? reps[reps.length - 1].date : '' }; };
+// evaluasi siklus (materi & bintang) diisi sekali setelah absen lengkap; disimpan di classes.evals.s<k> = { materials, at, by }
+export const evalOf = (c, k) => (c.evals || {})['s' + k] || null;
+// done = absen lengkap; siap = absen lengkap + evaluasi terisi (dokumen terbuka).
+// Siklus lama yang materinya dulu diisi tiap pertemuan, atau dokumennya sudah dibuat, tetap dianggap siap.
+const bentuk = (x, per, c) => { const reps = x.slots.filter(t => t.r).map(t => t.r), ev = evalOf(c, x.k), done = reps.length >= per, d = docOf(c, x.k);
+  const siap = done && !!(ev || d.lap || d.inv || reps.every(r => (r.materials || []).length));
+  return { k: x.k, slots: x.slots, reps, per, done, siap, ev, mats: ev ? ev.materials || [] : [...new Set(reps.flatMap(r => r.materials || []))], from: reps.length ? reps[0].date : '', until: reps.length ? reps[reps.length - 1].date : '' }; };
 // siklus yang sudah punya laporan
-export function cyclesOf(c, reports) { const { per, all } = peta(c, reports); return all.map(x => bentuk(x, per)).filter(x => x.reps.length); }
+export function cyclesOf(c, reports) { const { per, all } = peta(c, reports); return all.map(x => bentuk(x, per, c)).filter(x => x.reps.length); }
 // posisi kelas sekarang: siklus berjalan, 4 tanggalnya, dan pertemuan berikutnya yang harus diisi
 export function cycleState(c, reports) {
-  const { per, all, awal } = peta(c, reports); const cys = all.map(x => bentuk(x, per));
+  const { per, all, awal } = peta(c, reports); const cys = all.map(x => bentuk(x, per, c));
   const run = cys.find(x => x.k >= awal && x.slots.some(t => !t.r)); const next = run.slots.find(t => !t.r);
   return { cys, per, k: run.k, run, slots: run.slots, filled: run.reps.length, next,
     // siklus lengkap paling lama yang laporan/invoicenya belum dibuat

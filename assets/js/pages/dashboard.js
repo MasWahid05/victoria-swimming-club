@@ -1,9 +1,9 @@
-import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227d';
-import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227d';
-import { isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227d';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227d';
+import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227e';
+import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227e';
+import { isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227e';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227e';
 
-// Beranda staf = satu alur: pendaftar → jadwal → laporan pertemuan → dokumen siklus → invoice
+// Beranda staf = satu alur: pendaftar → jadwal → absen tiap pertemuan → evaluasi siklus → dokumen siklus → invoice
 export default async function (root) {
   if (role() === 'parent') return parentHome(root);
   const admin = isAdmin();
@@ -18,9 +18,9 @@ export default async function (root) {
   const noClass = active.filter(s => !s.classId || !classes.some(c => c.id === s.classId));
   const cls = classes.filter(c => c.status !== 'Selesai').map(c => {
     const st = cycleState(c, reports), cy = st.wait, d = cy ? docOf(c, cy.k) : {};
-    return { c, st, cy, n: members(c).length, isToday: st.next.date === today || reports.some(r => r.classId === c.id && r.date === today), due: st.next.date <= today, doneToday: reports.some(r => r.classId === c.id && r.date === today), lap: !!cy && !d.lap, inv: !!cy && !d.inv };
-  }).sort((a, b) => (b.due && !!b.n) - (a.due && !!a.n) || (b.lap || b.inv) - (a.lap || a.inv) || a.st.next.date.localeCompare(b.st.next.date) || timeSort(a.c, b.c));
-  const isi = cls.filter(x => x.due && x.n), lap = cls.filter(x => x.lap), inv = cls.filter(x => x.inv);
+    return { c, st, cy, n: members(c).length, isToday: st.next.date === today || reports.some(r => r.classId === c.id && r.date === today), due: st.next.date <= today, doneToday: reports.some(r => r.classId === c.id && r.date === today), ev: !!cy && !cy.siap, lap: !!cy && cy.siap && !d.lap, inv: !!cy && cy.siap && !d.inv };
+  }).sort((a, b) => (b.due && !!b.n) - (a.due && !!a.n) || (b.ev || b.lap || b.inv) - (a.ev || a.lap || a.inv) || a.st.next.date.localeCompare(b.st.next.date) || timeSort(a.c, b.c));
+  const isi = cls.filter(x => x.due && x.n), eva = cls.filter(x => x.ev), lap = cls.filter(x => x.lap), inv = cls.filter(x => x.inv);
   const paidIds = new Set(pays.filter(p => (p.month || String(p.date).slice(0, 7)) === month && p.status === 'Lunas').map(p => p.studentId));
   const unpaid = active.filter(s => !paidIds.has(s.id));
   const ready = active.filter(s => isReady(s, levels));
@@ -31,22 +31,25 @@ export default async function (root) {
   const flow = [
     ...(admin ? [['Terima pendaftar', regs.length, `${regs.length} orang menunggu diterima`, 'Tidak ada pendaftar baru', '#/students/pendaftar']] : []),
     ['Masukkan ke jadwal', classes.length ? noClass.length : (active.length ? noClass.length : 1), classes.length ? `${noClass.length} siswa belum punya kelas` : 'Belum ada kelas, buat dulu', 'Semua siswa sudah punya kelas', classes.length ? '#/schedule/atur' : '#/schedule'],
-    ['Isi laporan pertemuan', isi.length, `${isi.length} kelas menunggu laporan`, cls.length ? 'Semua laporan sudah diisi' : 'Belum ada kelas', isi.length === 1 ? `#/sesi/${isi[0].c.id}/${isi[0].st.next.date}` : ''],
-    ['Laporan management & raport', lap.length, `${lap.length} siklus lengkap, siap diunduh`, 'Terbuka setelah 4 pertemuan', lap.length ? dok('siklus', lap[0]) : '#/dokumen/siklus'],
-    ['Buat invoice', inv.length, `${inv.length} siklus belum diinvoice`, 'Terbuka setelah 4 pertemuan', '#/dokumen/honor']
+    ['Absen & foto tiap pertemuan', isi.length, `${isi.length} kelas menunggu absen`, cls.length ? 'Semua absen sudah diisi' : 'Belum ada kelas', isi.length === 1 ? `#/sesi/${isi[0].c.id}/${isi[0].st.next.date}` : ''],
+    ['Evaluasi siklus', eva.length, `${eva.length} siklus menunggu materi & bintang`, 'Terbuka setelah 4 absen terisi', eva.length ? `#/evaluasi/${eva[0].c.id}/${eva[0].cy.k}` : ''],
+    ['Laporan management & raport', lap.length, `${lap.length} siklus lengkap, siap diunduh`, 'Terbuka setelah evaluasi siklus', lap.length ? dok('siklus', lap[0]) : '#/dokumen/siklus'],
+    ['Buat invoice', inv.length, `${inv.length} siklus belum diinvoice`, 'Terbuka setelah evaluasi siklus', '#/dokumen/honor']
   ];
   const kelas = x => {
     const { c, st, cy } = x; const selesai = x.lap || x.inv;
     const dots = `<div class="cyc">${st.slots.map(t => `<span class="${t.r ? 'on' : t === st.next ? 'nx' : ''}"><small>${t.r ? '✓' : t.n}</small>${tglP(t.date)}${gantiInfo(c, t.date) ? '<small>pengganti</small>' : ''}</span>`).join('')}</div>`;
     return `<article class="cls"><div class="cls-top"><div class="cls-time">${esc(c.start)}<small>${DAYS[c.day]}</small></div>
       <div style="flex:1;min-width:0"><h3>${esc(c.name)}</h3><div class="muted small">${x.n} siswa · ${esc((levels.find(l => l.id === c.levelId) || {}).name || 'tanpa gaya')}</div></div>${x.isToday ? `<span class="badge ${x.doneToday ? 'ok' : 'pri'}">${x.doneToday ? 'Sudah diisi' : 'Hari ini'}</span>` : ''}</div>
+      ${x.ev ? `<div class="cyc-done"><b>Absen siklus ${cy.k} lengkap</b><span class="muted small" style="margin:.2rem 0 .6rem">Tinggal pilih materi dan beri bintang. Setelah itu laporan, raport, dan invoice terbuka.</span><a class="btn pri block" style="color:#fff" href="#/evaluasi/${c.id}/${cy.k}">${ic('star')} Isi evaluasi siklus ${cy.k}</a><button type="button" class="lnk" data-beres="${c.id}" data-k="${cy.k}">Tandai siklus ini sudah beres</button></div>` : ''}
       ${selesai ? `<div class="cyc-done"><b>Siklus ${cy.k} lengkap</b>
+        <a href="#/evaluasi/${c.id}/${cy.k}" class="ok">${ic('circle-check')}<span>Evaluasi materi & bintang</span>${ic('chevron-right')}</a>
         <a href="${dok('siklus', x)}" class="${x.lap ? '' : 'ok'}">${ic(x.lap ? 'file-down' : 'circle-check')}<span>Laporan management</span>${ic('chevron-right')}</a>
         <a href="${dok('raport', x)}" class="ok">${ic('circle-check')}<span>Raport siswa <small>terbit otomatis</small></span>${ic('chevron-right')}</a>
         <a href="#/dokumen/honor" class="${x.inv ? '' : 'ok'}">${ic(x.inv ? 'receipt' : 'circle-check')}<span>Invoice</span>${ic('chevron-right')}</a>
         <button type="button" class="lnk" data-beres="${c.id}" data-k="${cy.k}">Tandai siklus ini sudah beres</button></div>` : ''}
       <div class="row-between small"><b>Siklus ${st.k} <span class="muted" style="font-weight:500">· ${st.filled}/${st.per} pertemuan</span></b><button type="button" class="lnk2" data-ganti="${c.id}">${ic('repeat')} Ganti hari</button></div>${dots}
-      ${!x.n ? `<a class="btn ghost block" href="#/schedule/atur">${ic('user-plus')} Masukkan siswa dulu</a>` : x.due ? `<a class="btn pri block" href="#/sesi/${c.id}/${st.next.date}">${ic('clipboard-pen')} Isi laporan pertemuan ${st.next.n} · ${tglP(st.next.date)}</a>` : `<a class="btn ghost block" href="#/sesi/${c.id}/${x.doneToday ? today : st.next.date}">${x.doneToday ? `${ic('pencil')} Lihat laporan hari ini` : `${ic('calendar-clock')} Pertemuan ${st.next.n}: ${tgl(st.next.date).replace(/ \d{4}$/, '')}`}</a>`}</article>`;
+      ${!x.n ? `<a class="btn ghost block" href="#/schedule/atur">${ic('user-plus')} Masukkan siswa dulu</a>` : x.due ? `<a class="btn pri block" href="#/sesi/${c.id}/${st.next.date}">${ic('clipboard-check')} Isi absen & foto pertemuan ${st.next.n} · ${tglP(st.next.date)}</a>` : `<a class="btn ghost block" href="#/sesi/${c.id}/${x.doneToday ? today : st.next.date}">${x.doneToday ? `${ic('pencil')} Lihat absen hari ini` : `${ic('calendar-clock')} Pertemuan ${st.next.n}: ${tgl(st.next.date).replace(/ \d{4}$/, '')}`}</a>`}</article>`;
   };
   const alert = (n, href, icn, cl, t, s) => n ? `<a class="alert ${cl}" href="${href}">${ic(icn)}<div><b>${t}</b><small>${s}</small></div>${ic('chevron-right')}</a>` : '';
 
@@ -95,7 +98,7 @@ async function parentHome(root) {
       <div class="row gap"><a class="btn pri sm" href="#/raport/${s.id}">${ic('graduation-cap')} Lihat raport</a><a class="btn soft sm" href="#/child/${s.id}">Paspor perkembangan ${ic('arrow-right')}</a></div></div>`;
   }).join('')}</div>` : `<div class="card">${empty('Akun Anda belum terhubung dengan data siswa. Hubungi admin atau pelatih.', 'link')}</div>`}
   <div class="cols even" style="margin-top:1rem">
-    <div class="card"><div class="card-h"><h2>Laporan latihan</h2><a href="#/laporan" class="small">Lihat semua</a></div><p class="muted">Lihat materi, absensi, dan foto kegiatan setiap sesi.</p><a class="btn pri" href="#/laporan">${ic('file-text')} Buka laporan</a></div>
+    <div class="card"><div class="card-h"><h2>Laporan latihan</h2><a href="#/laporan" class="small">Lihat semua</a></div><p class="muted">Lihat kehadiran dan foto kegiatan. Materi dan bintang ada di raport tiap akhir siklus.</p><a class="btn pri" href="#/laporan">${ic('file-text')} Buka laporan</a></div>
     <div class="card"><div class="card-h"><h2>Pengumuman</h2></div>${anns.length ? anns.map(a => `<div style="margin-bottom:.7rem"><b>${esc(a.title)}</b><div class="muted small">${tglS(a.date)}</div><p class="small">${esc(a.body)}</p></div>`).join('') : empty('Belum ada pengumuman', 'megaphone')}</div>
   </div>`;
 }

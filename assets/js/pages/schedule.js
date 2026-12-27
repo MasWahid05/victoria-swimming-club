@@ -1,9 +1,9 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227d';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227d';
-import { cycleState, cyclesOf, byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227d';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227d';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227d';
-import { board, syncSoon } from './kelasboard.js?v=20261227d';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227e';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227e';
+import { cycleState, cyclesOf, byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227e';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227e';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227e';
+import { board, syncSoon } from './kelasboard.js?v=20261227e';
 
 export default async function render(root, parts = []) {
   const [classes, students, levels, reports] = await Promise.all([list('classes'), list('students'), list('levels'), list('reports')]);
@@ -32,7 +32,7 @@ export default async function render(root, parts = []) {
         <div class="row-between small"><b>Siklus ${st.k}</b><span class="muted">${st.filled}/${st.per} pertemuan</span></div><div class="cyc">${st.slots.map(t => `<span class="${t.r ? 'on' : t === st.next ? 'nx' : ''}"><small>${t.r ? '✓' : t.n}</small>${tglP(t.date)}${gantiInfo(c, t.date) ? '<small>pengganti</small>' : ''}</span>`).join('')}</div>
         <div class="row-between small muted"><span>${ic('map-pin')} ${esc(c.location || '-')} · Lane ${esc(c.lane || '-')}</span><span><b style="color:var(--txt)">${n}/${esc(c.capacity || '-')}</b> siswa</span></div>
         <div class="cls-act3">
-          <a class="btn pri sm" href="#/sesi/${c.id}/${st.next.date}" title="Absen, materi, nilai & foto">${ic('clipboard-pen')}<span>Isi Laporan</span></a>
+          <a class="btn pri sm" href="#/sesi/${c.id}/${st.next.date}" title="Absen & foto pertemuan berikutnya">${ic('clipboard-check')}<span>Isi Absen</span></a>
           <button class="btn ghost sm" data-a="gh" data-id="${c.id}" title="Ganti hari pertemuan">${ic('repeat')}<span>Ganti hari</span></button>
           <button class="btn ghost sm" data-a="mem" data-id="${c.id}" title="Atur siswa di kelas ini">${ic('users')}<span>Siswa</span></button>
           <button class="btn ghost sm" data-a="edit" data-id="${c.id}" title="Ubah kelas">${ic('pencil')}<span>Ubah</span></button>
@@ -74,10 +74,12 @@ async function pindahTanda(c, data) {
   lama.forEach(x => { const y = baru.find(z => z.from === x.from); if (y) { ke[x.k] = y.k; if (y.k !== x.k) ada = true; } });
   if (!ada) return {};
   for (const s of await list('students')) {
-    const nt = s.raportNotes || {}; if (!Object.keys(nt).some(q => q.startsWith(c.id + '_'))) continue;
-    await update('students', s.id, { raportNotes: Object.fromEntries(Object.entries(nt).map(([q, v]) => { const n = q.startsWith(c.id + '_') && ke[q.slice(c.id.length + 1)]; return [n ? `${c.id}_${n}` : q, v]; })) });
+    const patch = {};
+    for (const f of ['raportNotes', 'evals']) if (Object.keys(s[f] || {}).some(q => q.startsWith(c.id + '_'))) patch[f] = Object.fromEntries(Object.entries(s[f]).map(([q, v]) => { const n = q.startsWith(c.id + '_') && ke[q.slice(c.id.length + 1)]; return [n ? `${c.id}_${n}` : q, v]; }));
+    if (Object.keys(patch).length) await update('students', s.id, patch);
   }
-  return { docs: Object.fromEntries(Object.entries(c.docs || {}).map(([q, v]) => ['s' + (ke[q.slice(1)] || q.slice(1)), v])) };
+  const geser = o => Object.fromEntries(Object.entries(o || {}).map(([q, v]) => ['s' + (ke[q.slice(1)] || q.slice(1)), v]));
+  return { docs: geser(c.docs), evals: geser(c.evals) };
 }
 
 export function classForm(c, levels, done, all = []) {

@@ -1,6 +1,6 @@
 // Kerangka aplikasi: login, menu, router
-import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, add, list, refreshProfile } from './data.js?v=20261227d';
-import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261227d';
+import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, add, list, refreshProfile } from './data.js?v=20261227e';
+import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261227e';
 
 // Menu utama dibuat sesedikit mungkin: 4 tombol + "Lainnya"
 const NAV = [
@@ -17,7 +17,7 @@ const NAV = [
   { p: 'coaches', l: 'Tim Pelatih', i: 'user-cog', r: 'admin' },
   { p: 'settings', l: 'Pengaturan', i: 'settings', r: 'all' }
 ];
-const EXTRA = { assess: 'staff', child: 'all', sesi: 'staff', pending: 'admin', stats: 'staff' };
+const EXTRA = { assess: 'staff', child: 'all', sesi: 'staff', evaluasi: 'staff', pending: 'admin', stats: 'staff' };
 const isMain = n => n.main === true;
 const MODULE = { child: 'students' };
 const can = r => r === 'all' || (r === 'staff' && isStaff()) || (r === 'admin' && isAdmin()) || (r === 'parent' && role() === 'parent');
@@ -171,7 +171,7 @@ async function route() {
   const main = $('#main'); const my = ++ticket;
   main.innerHTML = '<div class="loading"><span class="spin"></span></div>';
   try {
-    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261227d`);
+    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261227e`);
     if (my !== ticket) return;
     const box = document.createElement('div'); box.className = 'page';
     await mod.default(box, parts.slice(1), { rerender: () => route() });

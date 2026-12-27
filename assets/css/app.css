@@ -381,7 +381,7 @@ button.comp:hover{background:var(--line-2)}
 .flow .ct{display:grid;place-items:center;flex:none;min-width:28px;height:28px;padding:0 .5rem;border-radius:99px;background:var(--pri);color:#fff;font-weight:800;font-size:.85rem}
 .flow .todo a{border-color:var(--pri);background:var(--soft)}
 .flow .todo .no{background:var(--pri);color:#fff}
-@media(min-width:1000px){.flow{grid-template-columns:repeat(5,1fr)}.flow a{flex-direction:column;align-items:flex-start;height:100%;position:relative}.flow .ct{position:absolute;top:.6rem;right:.7rem}}
+@media(min-width:1000px){.flow{grid-template-columns:repeat(3,1fr)}.flow a{flex-direction:column;align-items:flex-start;height:100%;position:relative}.flow .ct{position:absolute;top:.6rem;right:.7rem}}
 .cyc{display:flex;gap:.35rem}
 .cyc span{flex:1;display:grid;place-items:center;height:30px;border-radius:9px;background:var(--line-2);color:var(--mut);font-weight:700;font-size:.82rem}
 .cyc .on{background:var(--ok-s);color:var(--ok)}
