@@ -1,7 +1,7 @@
 // Lapisan data: Firebase (online) atau penyimpanan lokal (Mode Demo)
-import { firebaseConfig } from './config.js?v=20261128h';
-import { uid, ymd } from './ui.js?v=20261128h';
-import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261128h';
+import { firebaseConfig } from './config.js?v=20261227a';
+import { uid, ymd } from './ui.js?v=20261227a';
+import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261227a';
 
 export const DEMO = !firebaseConfig.apiKey || /GANTI/.test(firebaseConfig.apiKey);
 const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -19,7 +19,7 @@ export const clearCache = () => { for (const k of Object.keys(cache)) delete cac
 const clean = o => JSON.parse(JSON.stringify(o));
 
 // ---------- penyimpanan lokal (demo) ----------
-const LKEY = 'swimpulse_demo_v1';
+const LKEY = 'swimpulse_demo_v3';
 let mem = null;
 function ldb() {
   if (!mem) {
@@ -169,27 +169,28 @@ function seed() {
   ];
   const clsIds = cls.map(c => {
     const id = uid(); const sd = back(42);
-    db.classes[id] = { ...c, coach: 'Pelatih Demo', location: 'Kolam Tirta', lane: '2', startDate: sd, totalSessions: 8, sessionDates: genSessions(sd, c.day, 8), status: 'Berjalan' };
+    db.classes[id] = { ...c, coach: 'Pelatih Demo', location: 'Kolam Tirta', lane: '2', startDate: sd, totalSessions: 4, sessionDates: genSessions(sd, c.day, 8), status: 'Berjalan' };
     return id;
   });
   const names = [['Raka Pratama', 'L'], ['Nadia Putri', 'P'], ['Bima Saputra', 'L'], ['Alya Rahma', 'P'], ['Dafa Ramadhan', 'L'], ['Keisha Amalia', 'P'], ['Fikri Hidayat', 'L'], ['Salsa Nabila', 'P'], ['Gilang Mahesa', 'L'], ['Zahra Aulia', 'P'], ['Arka Wijaya', 'L'], ['Mira Lestari', 'P']];
   const stIds = names.map(([n, g], i) => {
     const ci = i < 4 ? 0 : i < 7 ? 1 : i < 10 ? 2 : 3; const c = db.classes[clsIds[ci]]; const level = db.levels[c.levelId];
-    const skills = {}; level.competencies.forEach((k, j) => { if (j < (i % 5) + 2 || i === 0) skills[k.id] = back(14 - j); });
+    const skills = {}, stars = {}; lv.filter(l => l.order < level.order).forEach(l => l.competencies.forEach(k => { skills[k.id] = back(50); stars[k.id] = 5; }));
+    level.competencies.forEach((k, j) => { if (j < (i % 5) + 1) { skills[k.id] = back(14 - j); stars[k.id] = 5; } else if (j < (i % 5) + 3) stars[k.id] = 4 - (j % 3); });
     const id = uid();
-    db.students[id] = { name: n, gender: g === 'L' ? 'Laki-laki' : 'Perempuan', dob: `20${15 + (i % 6)}-0${(i % 9) + 1}-1${i % 9}`, program: ci === 3 ? 'Privat' : 'Reguler', category: c.category, classId: clsIds[ci], levelId: c.levelId, status: 'Aktif', parentName: 'Orang Tua ' + n.split(' ')[0], relation: 'Ibu', parentPhone: '0812000000' + String(i).padStart(2, '0'), parentEmail: '', emergencyName: '', emergencyPhone: '', medical: i === 3 ? 'Asma ringan — bawa inhaler' : '', consent: true, photoConsent: i % 4 !== 0, notes: '', joinedAt: back(60), skills, levelHistory: [], createdAt: new Date().toISOString() };
+    db.students[id] = { name: n, gender: g === 'L' ? 'Laki-laki' : 'Perempuan', dob: `20${15 + (i % 6)}-0${(i % 9) + 1}-1${i % 9}`, program: ci === 3 ? 'Privat' : 'Reguler', category: c.category, classId: clsIds[ci], levelId: c.levelId, status: 'Aktif', parentName: 'Orang Tua ' + n.split(' ')[0], relation: 'Ibu', parentPhone: '0812000000' + String(i).padStart(2, '0'), parentEmail: '', emergencyName: '', emergencyPhone: '', medical: i === 3 ? 'Asma ringan — bawa inhaler' : '', consent: true, photoConsent: i % 4 !== 0, notes: '', joinedAt: back(60), skills, stars, levelHistory: [], createdAt: new Date().toISOString() };
     return id;
   });
-  // absensi beberapa sesi yang sudah lewat
-  for (const cid of clsIds) {
-    const c = db.classes[cid]; const members = stIds.filter(s => db.students[s].classId === cid);
-    c.sessionDates.filter(d => d < ymd()).forEach((d, k) => {
+  // absensi + laporan pertemuan yang sudah lewat: kelas 1 siklus lengkap, lainnya masih berjalan
+  clsIds.forEach((cid, ci) => {
+    const c = db.classes[cid]; const members = stIds.filter(s => db.students[s].classId === cid); const mats = db.levels[c.levelId].competencies.map(k => k.name);
+    c.sessionDates.filter(d => d < ymd()).slice(0, [4, 2, 3, 0][ci]).forEach((d, k) => {
       const records = {}; members.forEach((s, j) => { records[s] = (j + k) % 7 === 3 ? 'A' : (j + k) % 9 === 5 ? 'S' : 'H'; });
       db.attendance[cid + '_' + d] = { classId: cid, date: d, records };
+      const ids = members.filter(s => records[s] === 'H');
+      db.reports[uid()] = { type: 'harian', classId: cid, className: c.name, date: d, label: '', materials: mats.slice(k, k + 2), presentIds: ids, present: ids.map(i => db.students[i].name), absent: members.filter(s => records[s] !== 'H').map(i => db.students[i].name), trial: '', photos: [], closing: DEFAULT_SETTINGS.dailyClosing, author: 'Pelatih Demo', createdAt: new Date().toISOString() };
     });
-  }
-  const c0 = db.classes[clsIds[0]]; const d0 = c0.sessionDates.filter(d => d < ymd()).pop() || back(7);
-  db.reports[uid()] = { type: 'harian', classId: clsIds[0], className: c0.name, date: d0, label: '', materials: ['Meniup gelembung di dalam air', 'Berpegangan di tepi sambil menendang'], presentIds: stIds.slice(0, 3), present: names.slice(0, 3).map(n => n[0]), trial: '', photos: [], closing: DEFAULT_SETTINGS.dailyClosing, author: 'Pelatih Demo', createdAt: new Date().toISOString() };
+  });
   const m = ymd().slice(0, 7);
   stIds.slice(0, 7).forEach((s, i) => { db.payments[uid()] = { date: back(i + 1), month: m, studentId: s, studentName: db.students[s].name, category: db.students[s].category, amount: db.settings.academy.tariffs[db.students[s].category], method: i % 2 ? 'Transfer' : 'Tunai', status: 'Lunas', note: 'SPP ' + m, createdAt: new Date().toISOString() }; });
   db.announcements[uid()] = { title: 'Libur latihan tanggal merah', body: 'Latihan pada hari libur nasional ditiadakan dan diganti di pekan berikutnya. Terima kasih.', audience: 'Semua', date: back(2), author: 'Pemilik Demo', createdAt: new Date().toISOString() };
@@ -197,7 +198,7 @@ function seed() {
   db.users['demo-coach'] = { name: 'Pelatih Demo', email: 'pelatih@demo.local', phone: '', role: 'coach', studentIds: [], classIds: [] };
   db.users['demo-parent'] = { name: 'Orang Tua Raka', email: 'ortu@demo.local', phone: '', role: 'parent', studentIds: [stIds[0]], classIds: [clsIds[0]] };
   db.users['demo-pending'] = { name: 'Calon Orang Tua', email: 'calon@demo.local', phone: '', role: 'pending', studentIds: [], classIds: [] };
-  db.registrations[uid()] = { uid: 'demo-pending', email: 'calon@demo.local', parentName: 'Calon Orang Tua', phone: '081200009999', studentName: 'Kirana Ayu', category: 'Regular', classId: clsIds[0], className: c0.name, status: 'menunggu', createdAt: new Date().toISOString() };
+  db.registrations[uid()] = { uid: 'demo-pending', email: 'calon@demo.local', parentName: 'Calon Orang Tua', phone: '081200009999', studentName: 'Kirana Ayu', category: 'Regular', classId: clsIds[0], className: db.classes[clsIds[0]].name, status: 'menunggu', createdAt: new Date().toISOString() };
   db.public.landing = { plans: null, waAdmin: '' };
   return db;
 }

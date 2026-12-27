@@ -131,3 +131,8 @@ export const avatar = (n, cls = '') => `<span class="av ${cls}" aria-hidden="tru
 export const sel = (name, opts, val, extra = '') => `<select name="${name}" ${extra}>${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
 export const fd = form => Object.fromEntries(new FormData(form));
 export const bar = (pct, cls = '') => `<div class="prog ${cls}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.max(0, Math.min(100, pct))}%"></span></div>`;
+// Bintang 1–5. attr diisi = bisa diketuk (data-n = nilai), kosong = hanya tampilan
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"/></svg>';
+export const stars = (n, attr = '', name = '') => attr
+  ? `<span class="stars" role="group" aria-label="Bintang ${esc(name)}">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="${i <= n ? 'on' : ''}" ${attr} data-n="${i}" aria-label="${i} bintang" aria-pressed="${i === n}">${STAR}</button>`).join('')}</span>`
+  : `<span class="stars ro" role="img" aria-label="${n} dari 5 bintang">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}">${STAR}</i>`).join('')}</span>`;

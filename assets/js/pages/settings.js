@@ -1,6 +1,6 @@
-import { S, DEMO, get, set, list, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js?v=20261128h';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, fd, compressImage, rp, confirmDlg, uid } from '../ui.js?v=20261128h';
-import { fillTpl, byOrder, DEFAULT_PROFILE, DEFAULT_PROGRAM_DESC } from '../logic.js?v=20261128h';
+import { S, DEMO, get, set, list, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js?v=20261227a';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, fd, compressImage, rp, confirmDlg, uid } from '../ui.js?v=20261227a';
+import { fillTpl, byOrder, DEFAULT_PROFILE, DEFAULT_PROGRAM_DESC } from '../logic.js?v=20261227a';
 
 const TABS = [
   { k: 'profil', l: 'Profil Saya', d: 'Informasi akun & template pesan', i: 'user', all: true },
@@ -92,7 +92,7 @@ function drawPad(c) {
   return { clear: () => { g.clearRect(0, 0, c.width, c.height); dirty = false; }, data: () => dirty ? c.toDataURL('image/png') : '' };
 }
 
-async function pengguna(box) { const { team } = await import('./coaches.js?v=20261128h'); await team(box); }
+async function pengguna(box) { const { team } = await import('./coaches.js?v=20261227a'); await team(box); }
 
 async function kategori(box) {
   const cats = [...(S.settings.categories || [])];
@@ -122,7 +122,7 @@ async function promo(box) {
     </tbody></table></div>
     <div class="grid3"><label class="f"><span>Bank</span><input name="bname" value="${esc(bank.name || '')}"></label><label class="f"><span>No. rekening</span><input name="bnum" inputmode="numeric" value="${esc(bank.number || '')}"></label><label class="f"><span>Atas nama</span><input name="bholder" value="${esc(bank.holder || '')}"></label></div>
     <div><button class="btn pri" id="tsv">${ic('check')} Simpan Tarif</button></div></form>
-  <form id="hf" class="card form" onsubmit="return false"><div class="card-h"><div><h2>Halaman Depan (Profil Klub)</h2><p class="muted small" style="margin:0">Nama, logo, warna, jadwal, dan daftar level diambil otomatis dari data aplikasi saat Anda menekan "Terbitkan".</p></div><a class="btn ghost sm" href="./" target="_blank" rel="noopener">${ic('external-link')} Lihat halaman depan</a></div>
+  <form id="hf" class="card form" onsubmit="return false"><div class="card-h"><div><h2>Halaman Depan (Profil Klub)</h2><p class="muted small" style="margin:0">Nama, logo, warna, jadwal, dan daftar gaya diambil otomatis dari data aplikasi saat Anda menekan "Terbitkan".</p></div><a class="btn ghost sm" href="./" target="_blank" rel="noopener">${ic('external-link')} Lihat halaman depan</a></div>
     <label class="f"><span>Kalimat sambutan</span><textarea name="tagline" rows="2">${esc(pf.tagline)}</textarea></label>
     <div class="grid2">
       <label class="f"><span>No. WhatsApp admin *</span><input name="wa" required inputmode="tel" value="${esc(pf.wa)}" placeholder="08xxxxxxxxxx"></label>

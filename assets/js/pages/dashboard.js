@@ -1,8 +1,8 @@
-import { S, list, get, role, isAdmin } from '../data.js?v=20261128h';
-import { $, esc, ic, tgl, tglS, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261128h';
-import { isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261128h';
+import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227a';
+import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227a';
+import { isGaya, cycleState, docOf, dateToFill, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227a';
 
-// Beranda staf: apa yang harus dikerjakan hari ini, dalam satu layar
+// Beranda staf = satu alur: pendaftar → jadwal → laporan pertemuan → dokumen siklus → invoice
 export default async function (root) {
   if (role() === 'parent') return parentHome(root);
   const admin = isAdmin();
@@ -12,53 +12,62 @@ export default async function (root) {
     admin ? list('payments').catch(() => []) : []
   ]);
   const active = students.filter(s => (s.status || 'Aktif') === 'Aktif');
-  const activeCls = classes.filter(c => c.status !== 'Selesai');
   const today = ymd(), dow = new Date().getDay(), month = ym();
-  const todays = activeCls.filter(c => +c.day === dow).sort(timeSort);
-  const upcoming = activeCls.filter(c => +c.day !== dow).sort((a, b) => ((a.day - dow + 7) % 7) - ((b.day - dow + 7) % 7) || String(a.start).localeCompare(b.start)).slice(0, 4);
   const members = c => active.filter(s => s.classId === c.id);
-  const doneToday = c => reports.find(r => r.classId === c.id && r.date === today);
-  const ready = active.filter(s => isReady(s, levels));
+  const noClass = active.filter(s => !s.classId || !classes.some(c => c.id === s.classId));
+  const cls = classes.filter(c => c.status !== 'Selesai').map(c => {
+    const st = cycleState(c, reports), cy = st.wait, d = cy ? docOf(c, cy.k) : {};
+    return { c, st, cy, n: members(c).length, isToday: +c.day === dow, doneToday: reports.some(r => r.classId === c.id && r.date === today), lap: !!cy && !d.lap, inv: !!cy && !d.inv };
+  }).sort((a, b) => (b.isToday && !b.doneToday) - (a.isToday && !a.doneToday) || (b.lap || b.inv) - (a.lap || a.inv) || ((a.c.day - dow + 7) % 7) - ((b.c.day - dow + 7) % 7) || timeSort(a.c, b.c));
+  const isi = cls.filter(x => x.isToday && !x.doneToday && x.n), lap = cls.filter(x => x.lap), inv = cls.filter(x => x.inv);
   const paidIds = new Set(pays.filter(p => (p.month || String(p.date).slice(0, 7)) === month && p.status === 'Lunas').map(p => p.studentId));
   const unpaid = active.filter(s => !paidIds.has(s.id));
-  const unpaidSum = unpaid.reduce((a, s) => a + tariffOf(s, S.settings), 0);
-  const noClass = active.filter(s => !s.classId);
+  const ready = active.filter(s => isReady(s, levels));
   const site = location.origin + location.pathname.replace(/app\.html$/, '');
+  const dok = (t, x) => `#/dokumen/${t}/${x.c.id}/${x.cy.k}`;
 
-  // Langkah awal (hilang sendiri setelah semua selesai)
-  const steps = [
-    [classes.length > 0, 'Buat kelas & jadwal', '#/schedule', 'calendar-plus'],
-    [students.length > 0, 'Tambah siswa (bisa sekaligus banyak)', '#/students', 'user-plus'],
-    [students.length > 0 && noClass.length === 0, 'Masukkan setiap siswa ke kelasnya', '#/schedule', 'users'],
-    [!!(S.settings.tariffsResident && S.settings.tariffsResident.Regular), 'Cek tarif penghuni & non-penghuni', '#/settings', 'badge-percent']
+  // langkah: [judul, jumlah yang menunggu, keterangan bila ada, keterangan bila kosong, tautan]
+  const flow = [
+    ...(admin ? [['Terima pendaftar', regs.length, `${regs.length} orang menunggu diterima`, 'Tidak ada pendaftar baru', '#/students/pendaftar']] : []),
+    ['Masukkan ke jadwal', classes.length ? noClass.length : (active.length ? noClass.length : 1), classes.length ? `${noClass.length} siswa belum punya kelas` : 'Belum ada kelas, buat dulu', 'Semua siswa sudah punya kelas', classes.length ? '#/schedule/atur' : '#/schedule'],
+    ['Isi laporan pertemuan', isi.length, `${isi.length} kelas hari ini belum diisi`, cls.some(x => x.isToday) ? 'Kelas hari ini sudah diisi' : 'Tidak ada kelas hari ini', isi.length === 1 ? `#/sesi/${isi[0].c.id}/${today}` : ''],
+    ['Laporan management & raport', lap.length, `${lap.length} siklus lengkap, siap diunduh`, 'Terbuka setelah 4 pertemuan', lap.length ? dok('siklus', lap[0]) : '#/dokumen/siklus'],
+    ['Buat invoice', inv.length, `${inv.length} siklus belum diinvoice`, 'Terbuka setelah 4 pertemuan', '#/dokumen/honor']
   ];
-  const setupLeft = steps.filter(s => !s[0]).length;
-
-  const classCard = c => {
-    const r = doneToday(c); const n = members(c).length;
-    return `<div class="cls"><div class="cls-top"><div class="cls-time">${esc(c.start)}<small>–${esc(c.end)}</small></div>
-      <div style="flex:1;min-width:0"><h3>${esc(c.name)}</h3><div class="muted small">${n} siswa · ${esc((levels.find(l => l.id === c.levelId) || {}).name || 'tanpa level')}</div></div>
-      ${r ? `<span class="badge ok">${ic('check')} Selesai</span>` : ''}</div>
-      ${r ? `<a class="btn ghost block" href="#/sesi/${c.id}/${today}">${ic('file-text')} Lihat / kirim ulang laporan</a>` : `<a class="btn pri block" href="#/sesi/${c.id}/${today}">${ic('play')} Mulai Sesi</a>`}</div>`;
+  const kelas = x => {
+    const { c, st, cy } = x; const tg = dateToFill(c, reports); const selesai = x.lap || x.inv;
+    const dots = (n, per) => `<div class="cyc" role="img" aria-label="${n} dari ${per} pertemuan terisi">${Array.from({ length: per }, (_, i) => `<span class="${i < n ? 'on' : ''}">${i < n ? '✓' : i + 1}</span>`).join('')}</div>`;
+    return `<article class="cls"><div class="cls-top"><div class="cls-time">${esc(c.start)}<small>${DAYS[c.day]}</small></div>
+      <div style="flex:1;min-width:0"><h3>${esc(c.name)}</h3><div class="muted small">${x.n} siswa · ${esc((levels.find(l => l.id === c.levelId) || {}).name || 'tanpa gaya')}</div></div>${x.isToday ? `<span class="badge ${x.doneToday ? 'ok' : 'pri'}">${x.doneToday ? 'Sudah diisi' : 'Hari ini'}</span>` : ''}</div>
+      ${selesai ? `<div class="cyc-done"><b>Siklus ${cy.k} lengkap</b>
+        <a href="${dok('siklus', x)}" class="${x.lap ? '' : 'ok'}">${ic(x.lap ? 'file-down' : 'circle-check')}<span>Laporan management</span>${ic('chevron-right')}</a>
+        <a href="${dok('raport', x)}" class="ok">${ic('circle-check')}<span>Raport siswa <small>terbit otomatis</small></span>${ic('chevron-right')}</a>
+        <a href="#/dokumen/honor" class="${x.inv ? '' : 'ok'}">${ic(x.inv ? 'receipt' : 'circle-check')}<span>Invoice</span>${ic('chevron-right')}</a>
+        <button type="button" class="lnk" data-beres="${c.id}" data-k="${cy.k}">Tandai siklus ini sudah beres</button></div>` : ''}
+      <div class="row-between small"><b>Siklus ${st.k}</b><span class="muted">${st.filled}/${st.per} pertemuan</span></div>${dots(st.filled, st.per)}
+      ${x.doneToday ? `<a class="btn ghost block" href="#/sesi/${c.id}/${today}">${ic('pencil')} Lihat / ubah laporan hari ini</a>` : x.n ? `<a class="btn ${x.isToday || !selesai ? 'pri' : 'ghost'} block" href="#/sesi/${c.id}/${tg}">${ic('clipboard-pen')} Isi laporan pertemuan ${st.next}</a>` : `<a class="btn ghost block" href="#/schedule/atur">${ic('user-plus')} Masukkan siswa dulu</a>`}</article>`;
   };
-  const alert = (n, href, icn, cls, t, s) => n ? `<a class="alert ${cls}" href="${href}">${ic(icn)}<div><b>${t}</b><small>${s}</small></div>${ic('chevron-right')}</a>` : '';
+  const alert = (n, href, icn, cl, t, s) => n ? `<a class="alert ${cl}" href="${href}">${ic(icn)}<div><b>${t}</b><small>${s}</small></div>${ic('chevron-right')}</a>` : '';
 
   root.innerHTML = `
   <div class="page-head"><div><h1>Halo, ${esc(S.profile.name.split(' ')[0])} 👋</h1><p class="muted">${tgl(today)}</p></div></div>
-  ${setupLeft ? `<div class="card setup"><h2>${ic('rocket')} Langkah awal</h2><p class="muted small">Selesaikan ${setupLeft} langkah ini sekali saja. Kotak ini hilang sendiri setelah selesai.</p>
-    <ol class="steps-list">${steps.map(([ok, t, h, i]) => `<li class="${ok ? 'ok' : ''}"><a href="${h}">${ic(ok ? 'circle-check' : i)}<span>${t}</span>${ok ? '' : ic('chevron-right')}</a></li>`).join('')}</ol></div>` : ''}
-  <div class="alerts">
-    ${alert(regs.length, '#/students/pendaftar', 'user-plus', 'warn', `${regs.length} pendaftar baru`, 'Ketuk untuk menyetujui')}
-    ${admin ? alert(unpaid.length, '#/finance', 'wallet', 'bad', `${unpaid.length} siswa belum bayar ${['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][new Date().getMonth()]}`, `Total ${rp(unpaidSum)}`) : ''}
-    ${alert(ready.length, '#/students', 'award', 'ok', `${ready.length} siswa siap naik level`, 'Buka paspor siswa → Naikkan Level')}
-    ${alert(noClass.length && classes.length ? noClass.length : 0, '#/schedule', 'triangle-alert', 'warn', `${noClass.length} siswa belum punya kelas`, 'Atur lewat Jadwal → tombol Siswa')}
+  <ol class="flow">${flow.map(([t, n, on, off, h], i) => `<li class="${n ? 'todo' : ''}"><a href="${h || 'javascript:void 0'}" ${h ? '' : 'data-kelas'}><span class="no">${i + 1}</span><span class="tx"><b>${t}</b><small>${n ? on : off}</small></span>${n ? `<span class="ct">${n}</span>` : ''}</a></li>`).join('')}</ol>
+  <h2 class="h2" id="kelas" style="margin:1.4rem 0 .7rem">Kelas</h2>
+  ${cls.length ? `<div class="grid-cards">${cls.map(kelas).join('')}</div>` : `<div class="card">${empty('Belum ada kelas. Buat dulu di menu Jadwal.', 'calendar-plus')}<a class="btn pri block" href="#/schedule">Buat jadwal</a></div>`}
+  <div class="alerts" style="margin-top:1.2rem">
+    ${admin ? alert(levels.length && !isGaya(levels) ? 1 : 0, '#/curriculum', 'waves', 'warn', 'Ganti ke kurikulum per gaya', 'Sekali ketuk: Bebas → Punggung → Dada → Kupu-kupu') : ''}
+    ${alert(ready.length, '#/students', 'award', 'ok', `${ready.length} siswa siap belajar gaya berikutnya`, 'Semua tahap sudah bintang 5 — buka paspor siswa')}
+    ${admin ? alert(unpaid.length, '#/finance', 'wallet', 'warn', `${unpaid.length} siswa belum bayar iuran bulan ini`, `Total ${rp(unpaid.reduce((a, s) => a + tariffOf(s, S.settings), 0))}`) : ''}
   </div>
-  <h2 class="h2" style="margin:1.2rem 0 .7rem">Kelas hari ini · ${DAYS[dow]}</h2>
-  ${todays.length ? `<div class="grid-cards">${todays.map(classCard).join('')}</div>` : `<div class="card">${empty(classes.length ? 'Tidak ada kelas hari ini. Selamat beristirahat!' : 'Belum ada kelas. Buat dulu di menu Jadwal.', 'coffee')}</div>`}
-  ${upcoming.length ? `<h2 class="h2" style="margin:1.4rem 0 .7rem">Berikutnya</h2><div class="list">${upcoming.map(c => `<a class="item" href="#/schedule"><div class="cls-time">${esc(c.start)}<small>${DAYS[c.day].slice(0, 3)}</small></div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${DAYS[c.day]} · ${members(c).length} siswa</div></div>${ic('chevron-right', 'chev')}</a>`).join('')}</div>` : ''}
-  ${admin ? `<div class="card" style="margin-top:1.4rem"><h2>${ic('share-2')} Bagikan link pendaftaran</h2><p class="muted small">Calon siswa cukup isi formulir di halaman depan — data langsung masuk ke Siswa → Pendaftar.</p>
+  ${admin ? `<div class="card" style="margin-top:1.2rem"><h2>${ic('share-2')} Bagikan link pendaftaran</h2><p class="muted small">Calon siswa mengisi formulir, lalu namanya muncul di langkah 1.</p>
     <div class="row gap"><button class="btn ghost" id="cp">${ic('copy')} Salin link</button><a class="btn wa" target="_blank" rel="noopener" href="${waLink('', `🏊 Pendaftaran les renang ${S.settings.name} sudah dibuka!\nKelas Regular, Private & Khusus — tarif khusus penghuni Apartemen Victoria.\n\nDaftar di sini (1 menit): ${site}#daftar`)}">${ic('send')} Bagikan ke WA</a></div></div>` : ''}`;
   const cp = $('#cp', root); if (cp) cp.onclick = () => copyText(site + '#daftar', 'Link pendaftaran disalin');
+  $$('[data-beres]', root).forEach(b => b.onclick = async () => {
+    const c = classes.find(x => x.id === b.dataset.beres), k = 's' + b.dataset.k;
+    if (!(await confirmDlg(`Tandai siklus ${b.dataset.k} ${c.name} sudah beres? Laporan & invoice tetap bisa diunduh lagi dari menu Dokumen.`, 'Sudah beres', false))) return;
+    busy(b, async () => { await update('classes', c.id, { docs: { ...(c.docs || {}), [k]: { lap: today, inv: today, ...((c.docs || {})[k] || {}) } } }); dispatchEvent(new HashChangeEvent('hashchange')); });
+  });
+  const k = $('[data-kelas]', root); if (k) k.onclick = e => { e.preventDefault(); $('#kelas', root).scrollIntoView({ behavior: 'smooth' }); };
 }
 
 // ---------- beranda orang tua ----------
@@ -77,11 +86,11 @@ async function parentHome(root) {
   ${kids.length ? `<div class="grid-cards">${kids.map(s => {
     const l = levelOf(s, levels); const pr = progress(s, l); const t = tally[s.id] || { H: 0, total: 0 }; const c = classes.find(x => x.id === s.classId);
     const badges = (s.levelHistory || []).filter(h => h.badge).length;
-    return `<a class="card" href="#/child/${s.id}" style="text-decoration:none;color:inherit;display:grid;gap:.8rem">
+    return `<div class="card" style="display:grid;gap:.8rem">
       <div class="row gap">${avatar(s.name, 'lg')}<div class="grow"><h2 style="margin:0">${esc(s.name)}</h2><div class="muted small">${esc(c ? `${c.name} · ${DAYS[c.day]} ${c.start}` : s.category || '')}</div></div></div>
-      <div><div class="row-between small"><b>${esc(l ? l.name : 'Belum ada level')}</b><span>${pr.done}/${pr.total} kompetensi</span></div>${bar(pr.pct)}</div>
+      <div><div class="row-between small"><b>${esc(l ? l.name : 'Belum ada gaya')}</b><span>⭐ ${pr.stars}/${pr.max}</span></div>${bar(pr.pct)}</div>
       <div class="kv"><div><small>Kehadiran</small><b>${t.H}/${t.total} sesi</b></div><div><small>Lencana</small><b>🏅 ${badges}</b></div><div><small>Status</small><b>${esc(s.status || 'Aktif')}</b></div></div>
-      <span class="btn soft sm">Lihat paspor perkembangan ${ic('arrow-right')}</span></a>`;
+      <div class="row gap"><a class="btn pri sm" href="#/raport/${s.id}">${ic('graduation-cap')} Lihat raport</a><a class="btn soft sm" href="#/child/${s.id}">Paspor perkembangan ${ic('arrow-right')}</a></div></div>`;
   }).join('')}</div>` : `<div class="card">${empty('Akun Anda belum terhubung dengan data siswa. Hubungi admin atau pelatih.', 'link')}</div>`}
   <div class="cols even" style="margin-top:1rem">
     <div class="card"><div class="card-h"><h2>Laporan latihan</h2><a href="#/laporan" class="small">Lihat semua</a></div><p class="muted">Lihat materi, absensi, dan foto kegiatan setiap sesi.</p><a class="btn pri" href="#/laporan">${ic('file-text')} Buka laporan</a></div>

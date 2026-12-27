@@ -1,6 +1,6 @@
-import { S, list } from '../data.js?v=20261128h';
-import { esc, ic, pageHead, loadScript, LIB, MONTHS } from '../ui.js?v=20261128h';
-import { byOrder } from '../logic.js?v=20261128h';
+import { S, list } from '../data.js?v=20261227a';
+import { esc, ic, pageHead, loadScript, LIB, MONTHS } from '../ui.js?v=20261227a';
+import { byOrder } from '../logic.js?v=20261227a';
 
 export const palette = ['#0284c7', '#16a34a', '#f59e0b', '#7c3aed', '#db2777', '#0d9488', '#ea580c', '#64748b'];
 export function chartDefaults() {
@@ -16,7 +16,7 @@ export default async function (root) {
   const active = students.filter(s => (s.status || 'Aktif') === 'Aktif');
   const promos = students.reduce((a, s) => a + (s.levelHistory || []).length, 0);
   const lv = [...levels].sort(byOrder);
-  const perLevel = [{ name: 'Belum ada level', n: active.filter(s => !s.levelId || !levels.some(l => l.id === s.levelId)).length }, ...lv.map(l => ({ name: l.name, n: active.filter(s => s.levelId === l.id).length }))];
+  const perLevel = [{ name: 'Belum ada gaya', n: active.filter(s => !s.levelId || !levels.some(l => l.id === s.levelId)).length }, ...lv.map(l => ({ name: l.name, n: active.filter(s => s.levelId === l.id).length }))];
   const cats = S.settings.categories || [];
   const perCat = cats.map(c => ({ name: c, n: active.filter(s => s.category === c).length }));
   const status = ['Aktif', 'Cuti', 'Berhenti'].map(k => ({ k, n: students.filter(s => (s.status || 'Aktif') === k).length }));
@@ -30,10 +30,10 @@ export default async function (root) {
     <div class="stat"><span class="si">${ic('users')}</span><b>${students.length}</b><small>Total Siswa</small></div>
     <div class="stat"><span class="si ok">${ic('user-check')}</span><b>${active.length}</b><small>Siswa Aktif</small></div>
     <div class="stat"><span class="si vio">${ic('calendar-days')}</span><b>${classes.filter(c => c.status !== 'Selesai').length}</b><small>Kelas Aktif</small></div>
-    <div class="stat"><span class="si warn">${ic('award')}</span><b>${promos}</b><small>Kenaikan Level</small></div>
+    <div class="stat"><span class="si warn">${ic('award')}</span><b>${promos}</b><small>Kenaikan Gaya</small></div>
   </div>
   <div class="cols even">
-    <div class="card"><h2>Siswa per Level</h2><div class="chart-box"><canvas id="c1" aria-label="Grafik siswa per level" role="img"></canvas></div></div>
+    <div class="card"><h2>Siswa per Gaya</h2><div class="chart-box"><canvas id="c1" aria-label="Grafik siswa per gaya" role="img"></canvas></div></div>
     <div class="card"><h2>Distribusi Program</h2><div class="chart-box"><canvas id="c2" aria-label="Grafik distribusi program" role="img"></canvas></div></div>
     <div class="card"><h2>Tingkat Kehadiran 6 Bulan</h2><div class="chart-box"><canvas id="c3" aria-label="Grafik tingkat kehadiran" role="img"></canvas></div></div>
     <div class="card"><h2>Status Siswa</h2><div class="stats" style="grid-template-columns:repeat(3,1fr);margin:0">${status.map((s, i) => `<div class="stat" style="box-shadow:none"><b style="color:${['var(--ok)', 'var(--warn)', 'var(--bad)'][i]}">${s.n}</b><small>${s.k}</small></div>`).join('')}</div>

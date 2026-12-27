@@ -1,10 +1,10 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261128h';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261128h';
-import { byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261128h';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261128h';
-import { board, syncSoon } from './kelasboard.js?v=20261128h';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227a';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227a';
+import { byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227a';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227a';
+import { board, syncSoon } from './kelasboard.js?v=20261227a';
 
-export default async function render(root) {
+export default async function render(root, parts = []) {
   const [classes, students, levels, att] = await Promise.all([list('classes'), list('students'), list('levels'), list('attendance')]);
   const lvName = id => (levels.find(l => l.id === id) || {}).name || '-';
   const members = c => students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif');
@@ -33,7 +33,7 @@ export default async function render(root) {
         ${show.length ? `<div class="dates">${show.map(d => `<span class="${d < today ? 'past' : d === dates[nextI] ? 'next' : ''}">${tglP(d)}</span>`).join('')}</div>` : ''}
         <div class="row-between small muted"><span>${ic('map-pin')} ${esc(c.location || '-')} · Lane ${esc(c.lane || '-')}</span><span><b style="color:var(--txt)">${n}/${esc(c.capacity || '-')}</b> siswa · sesi ${done}/${dates.length || c.totalSessions || '-'}</span></div>
         <div class="cls-act3">
-          <a class="btn pri sm" href="#/sesi/${c.id}/${+c.day === new Date().getDay() ? today : ([...dates].reverse().find(d => d <= today) || today)}" title="Absen, nilai & laporan">${ic('play')}<span>Mulai Sesi</span></a>
+          <a class="btn pri sm" href="#/sesi/${c.id}/${+c.day === new Date().getDay() ? today : ([...dates].reverse().find(d => d <= today) || today)}" title="Absen, materi, nilai & foto">${ic('clipboard-pen')}<span>Isi Laporan</span></a>
           <button class="btn ghost sm" data-a="mem" data-id="${c.id}" title="Atur siswa di kelas ini">${ic('users')}<span>Siswa</span></button>
           <button class="btn ghost sm" data-a="edit" data-id="${c.id}" title="Ubah kelas">${ic('pencil')}<span>Ubah</span></button>
         </div></article>`;
@@ -54,7 +54,7 @@ export default async function render(root) {
   $('#ics', root).onclick = () => { if (!classes.length) return toast('Belum ada kelas', 'err'); toIcs(classes.filter(c => c.status !== 'Selesai'), lvName); toast('File kalender (.ics) diunduh — buka untuk menambahkan ke Google/Apple Calendar'); };
   $('#dl', root).onclick = e => busy(e.currentTarget, async () => {
     const doc = await newPdf('l'); let y = pdfHead(doc, 'Daftar Jadwal Kelas', tgl(ymd()));
-    y = pdfTable(doc, y, ['Hari', 'Jam', 'Kelas', 'Kategori', 'Level', 'Pelatih', 'Lokasi', 'Siswa'], [...classes].sort(timeSort).map(c => [DAYS[c.day], `${c.start}–${c.end}`, c.name, c.category, lvName(c.levelId), c.coach || '-', `${c.location || '-'} / Lane ${c.lane || '-'}`, `${members(c).length}/${c.capacity || '-'}`]));
+    y = pdfTable(doc, y, ['Hari', 'Jam', 'Kelas', 'Kategori', 'Gaya', 'Pelatih', 'Lokasi', 'Siswa'], [...classes].sort(timeSort).map(c => [DAYS[c.day], `${c.start}–${c.end}`, c.name, c.category, lvName(c.levelId), c.coach || '-', `${c.location || '-'} / Lane ${c.lane || '-'}`, `${members(c).length}/${c.capacity || '-'}`]));
     for (const c of [...classes].sort(timeSort)) {
       const ms = members(c).sort(sortName); if (!ms.length) continue;
       if (y > 170) { doc.addPage(); y = 20; }
@@ -63,6 +63,7 @@ export default async function render(root) {
     }
     savePdf(doc, 'jadwal-kelas');
   });
+  if (parts[0] === 'atur') await board(root, again);
 }
 
 export function classForm(c, levels, done, all = []) {
@@ -82,7 +83,7 @@ export function classForm(c, levels, done, all = []) {
     <div class="grid2">
       <label class="f"><span>Nama kelas *</span><input name="name" required value="${esc(v.name)}" placeholder="otomatis"></label>
       <label class="f"><span>Kuota siswa</span><input type="number" min="1" name="capacity" value="${esc(v.capacity)}"></label>
-      <label class="f"><span>Level</span>${sel('levelId', [['', '— Campuran / belum —'], ...[...levels].sort(byOrder).map(l => [l.id, l.name])], v.levelId)}</label>
+      <label class="f"><span>Gaya yang diajarkan</span>${sel('levelId', [['', '— Campuran / belum —'], ...[...levels].sort(byOrder).map(l => [l.id, l.name])], v.levelId)}</label>
       <label class="f"><span>Pelatih</span><input name="coach" value="${esc(v.coach)}"></label>
     </div>
     <details><summary style="cursor:pointer;font-weight:700;color:var(--mut)">Pengaturan lanjutan</summary><div class="grid2" style="margin-top:.7rem">

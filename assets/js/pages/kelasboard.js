@@ -1,8 +1,8 @@
 // Papan Kelas: seret siswa (hasil biodata) ke kelas. Bisa seret (mouse & layar sentuh) atau ketuk-lalu-ketuk.
 // Setiap perubahan otomatis memperbarui jadwal di halaman depan (public/landing).
-import { S, list, get, set, update, isAdmin } from '../data.js?v=20261128h';
-import { $, $$, esc, ic, paint, toast, confirmDlg, pageHead, DAYS, rp } from '../ui.js?v=20261128h';
-import { sortName, tariffOf, cycleNow } from '../logic.js?v=20261128h';
+import { S, list, get, set, update, isAdmin } from '../data.js?v=20261227a';
+import { $, $$, esc, ic, paint, toast, confirmDlg, pageHead, DAYS, rp } from '../ui.js?v=20261227a';
+import { byOrder, sortName, tariffOf, cycleNow } from '../logic.js?v=20261227a';
 
 // Salin daftar kelas + jumlah terisi ke halaman depan (tanpa nama siswa)
 export async function syncLanding() {
@@ -12,6 +12,7 @@ export async function syncLanding() {
   const lv = id => (levels.find(l => l.id === id) || {}).name || '';
   const showSeat = !prof.hideSeat;
   prof.schedule = classes.filter(c => c.status !== 'Selesai').map(c => ({ day: +c.day, start: c.start, end: c.end, name: c.name, category: c.category, level: lv(c.levelId), capacity: showSeat ? (+c.capacity || 0) : 0, filled: students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif').length }));
+  if (levels.length) prof.levels = [...levels].sort(byOrder).map(l => ({ name: l.name, badge: l.badge || '' }));
   prof.scheduleAt = new Date().toISOString();
   await set('public', 'landing', { ...(cur || {}), profile: prof });
   return true;

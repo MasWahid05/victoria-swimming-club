@@ -1,26 +1,27 @@
 // Kerangka aplikasi: login, menu, router
-import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, add, list, refreshProfile } from './data.js?v=20261128h';
-import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261128h';
+import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, add, list, refreshProfile } from './data.js?v=20261227a';
+import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261227a';
 
 // Menu utama dibuat sesedikit mungkin: 4 tombol + "Lainnya"
 const NAV = [
   { p: 'dashboard', l: 'Beranda', i: 'house', r: 'all', main: true },
   { p: 'students', l: 'Siswa', i: 'users', r: 'staff', main: true },
   { p: 'schedule', l: 'Jadwal', i: 'calendar-days', r: 'staff', main: true },
-  { p: 'finance', l: 'Keuangan', i: 'wallet', r: 'admin', main: true },
-  { p: 'laporan', l: 'Laporan', i: 'file-text', r: 'all', main: 'coach' },
+  { p: 'dokumen', l: 'Dokumen', i: 'folder-open', r: 'staff', main: true },
+  { p: 'raport', l: 'Raport', i: 'graduation-cap', r: 'parent' },
+  { p: 'finance', l: 'Keuangan', i: 'wallet', r: 'admin' },
+  { p: 'laporan', l: 'Laporan', i: 'file-text', r: 'all' },
+  { p: 'curriculum', l: 'Kurikulum', i: 'waves', r: 'staff' },
   { p: 'attendance', l: 'Rekap Absen', i: 'clipboard-check', r: 'staff' },
-  { p: 'curriculum', l: 'Kurikulum', i: 'graduation-cap', r: 'staff' },
   { p: 'announcements', l: 'Pengumuman', i: 'megaphone', r: 'all' },
-  { p: 'dokumen', l: 'Dokumen', i: 'folder-open', r: 'staff' },
   { p: 'coaches', l: 'Tim Pelatih', i: 'user-cog', r: 'admin' },
   { p: 'settings', l: 'Pengaturan', i: 'settings', r: 'all' }
 ];
 const EXTRA = { assess: 'staff', child: 'all', sesi: 'staff', pending: 'admin', stats: 'staff' };
-const isMain = n => n.main === true || (n.main === 'coach' && !isAdmin());
+const isMain = n => n.main === true;
 const MODULE = { child: 'students' };
-const can = r => r === 'all' || (r === 'staff' && isStaff()) || (r === 'admin' && isAdmin());
-const navFor = () => NAV.filter(n => can(n.r) && !(role() === 'parent' && ['dashboard', 'laporan', 'announcements', 'settings'].indexOf(n.p) < 0));
+const can = r => r === 'all' || (r === 'staff' && isStaff()) || (r === 'admin' && isAdmin()) || (r === 'parent' && role() === 'parent');
+const navFor = () => NAV.filter(n => can(n.r) && !(role() === 'parent' && ['dashboard', 'raport', 'laporan', 'announcements', 'settings'].indexOf(n.p) < 0));
 const label = n => (role() === 'parent' && n.p === 'dashboard') ? 'Beranda' : n.l;
 
 function applyTheme() {
@@ -170,7 +171,7 @@ async function route() {
   const main = $('#main'); const my = ++ticket;
   main.innerHTML = '<div class="loading"><span class="spin"></span></div>';
   try {
-    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261128h`);
+    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261227a`);
     if (my !== ticket) return;
     const box = document.createElement('div'); box.className = 'page';
     await mod.default(box, parts.slice(1), { rerender: () => route() });

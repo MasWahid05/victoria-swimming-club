@@ -359,3 +359,37 @@ button.comp:hover{background:var(--line-2)}
 .kb-hint{display:flex;align-items:center;justify-content:center;gap:.4rem;color:var(--mut);font-size:.82rem;min-height:44px}
 .kb-over{border-color:var(--pri)!important;background:var(--soft)!important}
 .kb-over .kb-drop{background:color-mix(in srgb,var(--pri) 14%,transparent)}
+
+/* bintang penilaian */
+.stars{display:inline-flex;flex:none}
+.stars svg{display:block;width:26px;height:26px;fill:var(--line);transition:fill .12s}
+.stars .on svg{fill:#f59e0b}
+.stars button{border:0;background:none;padding:9px 4px;cursor:pointer;border-radius:8px}
+.stars button:active svg{transform:scale(.88)}
+.stars.ro svg{width:17px;height:17px}
+.star-row{display:flex;align-items:center;gap:.3rem .7rem;flex-wrap:wrap;padding:.35rem 0;border-bottom:1px solid var(--line)}
+.star-row:last-child{border-bottom:0}
+.star-row .nm{flex:1;min-width:120px;font-weight:600;font-size:.92rem}
+.star-row.done .nm{color:var(--ok)}
+.pp-level.lock{opacity:.7}
+
+/* alur kerja di Beranda */
+.flow{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.flow a{display:flex;align-items:center;gap:.8rem;min-height:56px;padding:.55rem .9rem;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--txt);text-decoration:none!important}
+.flow .no{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--line-2);color:var(--mut);font-weight:800;font-size:.9rem}
+.flow .tx{flex:1;min-width:0;display:grid}.flow small{color:var(--mut);font-size:.8rem}
+.flow .ct{display:grid;place-items:center;flex:none;min-width:28px;height:28px;padding:0 .5rem;border-radius:99px;background:var(--pri);color:#fff;font-weight:800;font-size:.85rem}
+.flow .todo a{border-color:var(--pri);background:var(--soft)}
+.flow .todo .no{background:var(--pri);color:#fff}
+@media(min-width:1000px){.flow{grid-template-columns:repeat(5,1fr)}.flow a{flex-direction:column;align-items:flex-start;height:100%;position:relative}.flow .ct{position:absolute;top:.6rem;right:.7rem}}
+.cyc{display:flex;gap:.35rem}
+.cyc span{flex:1;display:grid;place-items:center;height:30px;border-radius:9px;background:var(--line-2);color:var(--mut);font-weight:700;font-size:.82rem}
+.cyc .on{background:var(--ok-s);color:var(--ok)}
+.cyc-done{display:grid;border-radius:12px;background:var(--line-2);padding:.6rem .8rem}
+.cyc-done a{display:flex;align-items:center;gap:.6rem;min-height:44px;color:var(--pri);font-weight:700;text-decoration:none!important}
+.cyc-done a span{flex:1}.cyc-done a small{color:var(--mut);font-weight:500}
+.cyc-done a.ok{color:var(--mut)}.cyc-done a.ok>.ic:first-child{color:var(--ok)}
+.cyc-done .lnk{justify-self:start;border:0;background:none;padding:.6rem 0 .2rem;color:var(--mut);font:600 .8rem var(--font);text-decoration:underline;cursor:pointer}
+.grid-cards{align-items:start}
+.note .btn .ic{color:inherit}
+@media(min-width:1000px){.flow .tx{flex:none;gap:.15rem}}
