@@ -1,8 +1,8 @@
 // MULAI SESI — satu layar untuk satu latihan: absen → materi → penilaian → foto → laporan WA
-import { S, list, get, add, set, update } from '../data.js?v=20261227a';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, DAYS, compressImage, copyText, confirmDlg, modal, waLink, stars } from '../ui.js?v=20261227a';
-import { cyclesOf, byOrder, sortName, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261227a';
-import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227a';
+import { S, list, get, add, set, update } from '../data.js?v=20261227b';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, DAYS, compressImage, copyText, confirmDlg, modal, waLink, stars } from '../ui.js?v=20261227b';
+import { perBagian, cyclesOf, byOrder, sortName, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261227b';
+import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227b';
 
 export const reportText = r => {
   const L = [`*LAPORAN LATIHAN — ${String(S.settings.name || '').toUpperCase()}*`, `${r.className} · ${r.label || tgl(r.date)}`, '', `*Kehadiran (${(r.present || []).length} siswa)*`];
@@ -37,6 +37,8 @@ export default async function render(root, [classId, dateParam]) {
   const comps = styles.flatMap(l => l.competencies || []);
   const mats = new Set((old && old.materials || []).filter(m => comps.some(k => k.name === m)));
   let extra = old ? (old.materials || []).filter(m => !comps.some(k => k.name === m)).join('\n') : '';
+  const buka = new Set(); // bagian materi yang sedang dibuka
+  styles.forEach(l => perBagian(l.competencies).forEach(([g, ks]) => { if (ks.some(k => mats.has(k.name))) buka.add(l.id + '|' + g); }));
   const nilai = {}; // sid -> { compId: bintang }
   const cur = (s, k) => (nilai[s.id] && nilai[s.id][k] !== undefined) ? nilai[s.id][k] : starOf(s, k);
   let photos = old ? [...(old.photos || [])] : [];
@@ -61,14 +63,14 @@ export default async function render(root, [classId, dateParam]) {
     </section>
 
     <section class="card sec" id="s2"><h2><span class="num">2</span> Materi latihan</h2>
-      ${comps.length ? `<p class="muted small">Ketuk tahap yang dilatih hari ini.</p>${styles.map(l => `${styles.length > 1 ? `<p class="sec-title" style="margin:.8rem 0 .4rem">${esc(l.name)}</p>` : ''}<div class="chipset">${(l.competencies || []).map(k => `<button type="button" class="${mats.has(k.name) ? 'on' : ''}" data-m="${esc(k.name)}">${mats.has(k.name) ? '✓ ' : ''}${esc(k.name)}</button>`).join('')}</div>`).join('')}`
+      ${comps.length ? `<p class="muted small">Buka bagiannya, lalu ketuk tahap yang dilatih hari ini.</p>${styles.map(l => `${styles.length > 1 ? `<p class="sec-title" style="margin:.8rem 0 .4rem">${esc(l.name)}</p>` : ''}${perBagian(l.competencies).map(([g, ks]) => { const chips = `<div class="chipset">${ks.map(k => `<button type="button" class="${mats.has(k.name) ? 'on' : ''}" data-m="${esc(k.name)}" title="${esc(k.ket || '')}">${mats.has(k.name) ? '✓ ' : ''}${esc(k.name)}</button>`).join('')}</div>`; const n = ks.filter(k => mats.has(k.name)).length, id = l.id + '|' + g; return g ? `<details class="bag" data-bag="${esc(id)}" ${buka.has(id) ? 'open' : ''}><summary><b>${esc(g)}</b>${n ? `<span class="badge pri">${n} dipilih</span>` : `<span class="muted small">${ks.length} tahap</span>`}${ic('chevron-down', 'chev')}</summary>${chips}</details>` : chips; }).join('')}`).join('')}`
         : `<p class="muted small">Kelas ini belum punya gaya, tulis materi manual di bawah.</p>`}
       <label class="f" style="margin-top:.8rem"><span>Materi lain (satu per baris)</span><textarea id="extra" rows="2" placeholder="Pemanasan, permainan air, …">${esc(extra)}</textarea></label>
     </section>
 
     <section class="card sec" id="s3"><h2><span class="num">3</span> Beri bintang <span class="muted small" style="font-weight:600">(opsional)</span></h2>
       ${!selComps.length ? `<p class="muted">Pilih materi di langkah 2 dulu — lalu beri bintang 1–5 untuk tiap siswa. Hasilnya otomatis masuk ke paspor dan raport siswa.</p>`
-        : `<p class="muted small">1 = baru mencoba · 3 = bisa dengan bantuan · 5 = sudah menguasai. Ketuk bintang yang sama untuk menurunkan.</p><div class="stack">${selComps.map(k => `<div><b class="small">${esc(k.name)}</b>${present.filter(s => lvOf(s) && (lvOf(s).competencies || []).some(x => x.id === k.id)).map(s => { const n = cur(s, k.id);
+        : `<p class="muted small">1 = baru mencoba · 3 = bisa dengan bantuan · 5 = sudah menguasai. Ketuk bintang yang sama untuk menurunkan.</p><div class="stack">${selComps.map(k => `<div><b class="small">${esc(k.name)}</b>${k.ket ? `<div class="muted small">⭐5: ${esc(k.ket)}</div>` : ''}${present.filter(s => lvOf(s) && (lvOf(s).competencies || []).some(x => x.id === k.id)).map(s => { const n = cur(s, k.id);
           return `<div class="star-row ${n === 5 ? 'done' : ''}"><span class="nm">${esc(s.name)}</span>${stars(n, `data-p="${s.id}" data-k="${k.id}"`, `${s.name} ${k.name}`)}</div>`; }).join('') || '<p class="muted small">Tidak ada siswa hadir yang sedang belajar tahap ini</p>'}</div>`).join('')}</div>`}
     </section>
 
@@ -84,6 +86,7 @@ export default async function render(root, [classId, dateParam]) {
   const bind = () => {
     $$('[data-go]', root).forEach(a => a.onclick = e => { e.preventDefault(); $('#' + a.dataset.go, root).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     $$('[data-a]', root).forEach(b => b.onclick = () => { att[b.dataset.a] = b.dataset.v; keepScroll(draw); });
+    $$('details[data-bag]', root).forEach(x => x.ontoggle = () => x.open ? buka.add(x.dataset.bag) : buka.delete(x.dataset.bag));
     $$('[data-m]', root).forEach(b => b.onclick = () => { const m = b.dataset.m; mats.has(m) ? mats.delete(m) : mats.add(m); keepScroll(draw); });
     $$('[data-p]', root).forEach(b => b.onclick = () => { const s = studs.find(x => x.id === b.dataset.p), k = b.dataset.k, n = +b.dataset.n; (nilai[s.id] ??= {})[k] = n === cur(s, k) ? n - 1 : n; keepScroll(draw); });
     const tg = $('#tg', root); if (tg) tg.onchange = async () => { if (!tg.value || tg.value === date) return; if ((mats.size || extra.trim() || photos.length || Object.keys(nilai).length) && !(await confirmDlg('Ganti tanggal akan mengosongkan isian yang belum disimpan.', 'Ganti tanggal', false))) { tg.value = date; return; } location.hash = `#/sesi/${classId}/${tg.value}`; };
@@ -99,7 +102,8 @@ export default async function render(root, [classId, dateParam]) {
 
   async function save(btn) {
     const kosong = [!mats.size && !extra.trim() && 'materi', !photos.length && 'foto'].filter(Boolean);
-    if (kosong.length && !(await confirmDlg(`Bagian ${kosong.join(' dan ')} masih kosong, padahal dipakai di laporan management dan raport. Tetap simpan? (Bisa dilengkapi nanti)`, 'Tetap simpan', false))) return;
+    const tanpa = studs.some(s => att[s.id] === 'H' && comps.some(k => mats.has(k.name) && (lvOf(s) && (lvOf(s).competencies || []).some(x => x.id === k.id)) && !cur(s, k.id))); if (tanpa) kosong.push('bintang sebagian siswa');
+    if (kosong.length && !(await confirmDlg(`Bagian ${kosong.join(', ')} masih kosong, padahal dipakai di laporan management dan raport. Tetap simpan? (Bisa dilengkapi nanti)`, 'Tetap simpan', false))) return;
     await busy(btn, async () => {
       // 1) absensi
       const records = {}; studs.forEach(s => records[s.id] = att[s.id]);
@@ -108,7 +112,7 @@ export default async function render(root, [classId, dateParam]) {
       const achievements = [];
       for (const s of studs) {
         const ks = Object.entries(nilai[s.id] || {}).filter(([k, n]) => n !== starOf(s, k)); if (!ks.length) continue;
-        let patch = { skills: s.skills, stars: s.stars };
+        let patch = { skills: s.skills, stars: s.stars, starAt: s.starAt };
         ks.forEach(([k, n]) => { patch = starPatch(patch, k, n, date); const comp = comps.find(x => x.id === k); if (n === 5 && comp) achievements.push(`${s.name.split(' ')[0]} — ${comp.name}`); });
         await update('students', s.id, patch); Object.assign(s, patch);
       }

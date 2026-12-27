@@ -1,9 +1,9 @@
 // RAPORT ORANG TUA — raport perkembangan anak per siklus: lihat di layar + unduh PDF.
 // Hanya membaca data yang memang boleh dibaca akun orang tua (anaknya sendiri & kelas anaknya).
-import { S, list, get } from '../data.js?v=20261227a';
-import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, DAYS, avatar, bar, stars } from '../ui.js?v=20261227a';
-import { starOf, cyclesOf } from '../logic.js?v=20261227a';
-import { raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261227a';
+import { S, list, get } from '../data.js?v=20261227b';
+import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, bar, stars } from '../ui.js?v=20261227b';
+import { perBagian, starOf, cyclesOf } from '../logic.js?v=20261227b';
+import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261227b';
 
 const TONE = { H: 'ok', S: 'warn', I: 'warn', A: 'bad' };
 
@@ -40,19 +40,22 @@ export default async function render(root, [kid0]) {
     const jalan = run && !run.done ? `<div class="note" style="margin-bottom:1rem">${ic('lock')}<div>Siklus ${run.k} sedang berjalan: <b>${run.reps.length} dari ${run.per} pertemuan</b>. Raportnya terbit otomatis setelah lengkap.</div></div>` : '';
     if (!cur) { out.innerHTML = jalan || `<div class="card">${empty(`Raport ${s.name} terbit setelah satu siklus latihan (4 pertemuan) lengkap.`, 'graduation-cap')}</div>`; paint(); return; }
     const { c, cy } = cur; const d = raportData(s, c, cy, ctx); const isNew = id => d.newSkills.some(k => k.id === id);
+    const baris = k => `<div class="star-row ${k.n === 5 ? 'done' : ''}"><span class="nm">${esc(k.name)}${isNew(k.id) ? ' <span class="badge pri">Baru</span>' : ''}</span>${stars(k.n)}</div>`;
+    const [pa, uang, pz] = perpanjangan(s, cy);
     out.innerHTML = `${jalan}<div class="card">
-      <div class="row gap">${avatar(s.name, 'lg')}<div style="flex:1;min-width:160px"><h2 style="margin:0">${esc(s.name)}</h2><div class="muted small">${esc(c.name)} · ${DAYS[c.day]} ${esc(c.start)}–${esc(c.end)}${c.coach ? ` · ${esc(c.coach)}` : ''}</div></div>
+      <div class="row gap">${avatar(s.name, 'lg')}<div style="flex:1;min-width:160px"><h2 style="margin:0">${esc(s.name)}</h2><div class="muted small">Laporan Siklus & Evaluasi Siswa · Siklus ke-${cy.k}</div></div>
         <button class="btn pri" id="dl">${ic('file-down')} Unduh PDF</button></div>
-      <div class="kv" style="margin-top:1rem"><div><small>Kehadiran</small><b>${d.nH}/${cy.reps.length} sesi (${d.pct}%)</b></div><div><small>Sedang belajar</small><b>${esc(d.lv ? d.lv.name : 'Belum ditetapkan')}</b></div><div><small>Bintang</small><b>⭐ ${d.starSum}/${d.starMax}</b></div><div><small>Tahap baru dikuasai</small><b>${d.newSkills.length}</b></div>${d.doneStyles.length ? `<div><small>Gaya yang sudah lulus</small><b>🏅 ${esc(d.doneStyles.join(', '))}</b></div>` : ''}</div>
+      <div class="kv" style="margin-top:1rem"><div><small>Periode</small><b>${esc(periode(cy))}</b></div><div><small>Kehadiran</small><b>${d.nH} dari ${cy.reps.length} sesi (${d.pct}%)</b></div><div><small>Gaya</small><b>${esc(d.lv ? d.lv.name : 'Belum ditetapkan')}</b></div><div><small>Bintang gaya ini</small><b>⭐ ${d.starSum}/${d.starMax}</b></div><div><small>Kelas</small><b>${esc(c.name)}</b></div><div><small>Pelatih</small><b>${esc(c.coach || '-')}</b></div>${d.doneStyles.length ? `<div><small>Gaya yang sudah lulus</small><b>🏅 ${esc(d.doneStyles.join(', '))}</b></div>` : ''}</div>
     </div>
+    <div class="card" style="margin-top:1rem"><h2>Evaluasi Kemampuan</h2><p class="muted small">${d.latih.length} kemampuan dilatih pada siklus ini. 1 = baru mencoba, 3 = bisa dengan bantuan, 5 = sudah menguasai.</p>${d.latih.map(baris).join('') || '<p class="muted small">Belum ada kemampuan yang dinilai.</p>'}</div>
     <div class="cols even" style="margin-top:1rem">
-      <div class="card"><h2>Kehadiran</h2><div class="list">${d.st.map((x, i) => `<div class="row-between small"><span>Sesi ${i + 1} · ${tglS(x.r.date)}</span><span class="badge ${TONE[x.v] || ''}">${ST_LABEL[x.v] || 'Belum dicatat'}</span></div>`).join('')}</div></div>
-      <div class="card"><h2>Catatan Pelatih</h2><p style="margin:0">${esc(noteText(s, c, cy, d))}</p>
-        <h2 style="margin-top:1.2rem">Materi yang Dipelajari</h2>${d.mats.length ? `<ol class="small" style="margin:0;padding-left:1.2rem">${d.mats.map(m => `<li>${esc(m)}</li>`).join('')}</ol>` : '<p class="muted small">Belum ada materi tercatat.</p>'}</div>
+      <div class="card"><h2>Rekap Kehadiran</h2><div class="list">${d.st.map((x, i) => `<div class="row-between small"><span>Sesi ${i + 1} · ${tglS(x.r.date)}</span><span class="badge ${TONE[x.v] || ''}">${ST_LABEL[x.v] || 'Belum dicatat'}</span></div>`).join('')}</div></div>
+      <div class="card"><h2>Evaluasi Pelatih</h2><p style="margin:0">“${esc(noteText(s, c, cy, d))}”</p></div>
     </div>
-    ${d.lv ? `<div class="card" style="margin-top:1rem"><div class="card-h"><h2>${esc(d.lv.name)}</h2><span class="muted small">Nilai terkini · ${d.lvDone}/${d.lvComp.length} tahap dikuasai</span></div>${bar(d.starMax ? Math.floor(d.starSum / d.starMax * 100) : 0)}
-      <div class="comp-list" style="margin-top:.8rem">${d.lvComp.map(k => { const ok = (s.skills || {})[k.id]; return `<div class="comp ${ok ? 'done' : ''}">${ic(ok ? 'circle-check' : 'circle')}<span style="flex:1">${esc(k.name)}</span>${isNew(k.id) ? '<span class="badge pri">Baru</span>' : ''}${stars(starOf(s, k.id))}</div>`; }).join('')}</div>
-      <p class="muted small" style="margin-bottom:0">Gaya berikutnya terbuka setelah semua tahap mencapai bintang 5.</p></div>` : ''}`;
+    ${st.i === 0 && !(run && !run.done) ? `<div class="note" style="margin-top:1rem;background:var(--warn-s)">${ic('pin')}<div><b>Perpanjangan siklus</b><p class="small" style="margin:.3rem 0 0">${esc(pa)}<b>${esc(uang)}</b>${esc(pz)}</p></div></div>` : ''}
+    ${d.lv ? `<details class="card" style="margin-top:1rem"><summary style="cursor:pointer;font-weight:700">Semua tahap ${esc(d.lv.name)} (${d.lvDone}/${d.lvComp.length} dikuasai)</summary><div style="margin-top:.8rem">${bar(d.starMax ? Math.floor(d.starSum / d.starMax * 100) : 0)}
+      ${perBagian(d.lvComp).map(([g, ks]) => `${g ? `<p class="sec-title" style="margin:1.1rem 0 .2rem">${esc(g)}</p>` : ''}${ks.map(k => baris({ ...k, n: starOf(s, k.id) })).join('')}`).join('')}</div>
+      <p class="muted small" style="margin-bottom:0">Gaya berikutnya terbuka setelah semua tahap mencapai bintang 5.</p></details>` : ''}`;
     $('#dl', out).onclick = e => busy(e.currentTarget, () => pdfRaport([s], c, cy, ctx, x => noteText(x, c, cy, d)));
     paint();
   };

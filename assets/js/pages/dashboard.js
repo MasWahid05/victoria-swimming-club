@@ -1,6 +1,6 @@
-import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227a';
-import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227a';
-import { isGaya, cycleState, docOf, dateToFill, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227a';
+import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227b';
+import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227b';
+import { isGaya, cycleState, docOf, dateToFill, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227b';
 
 // Beranda staf = satu alur: pendaftar → jadwal → laporan pertemuan → dokumen siklus → invoice
 export default async function (root) {
@@ -55,7 +55,7 @@ export default async function (root) {
   <h2 class="h2" id="kelas" style="margin:1.4rem 0 .7rem">Kelas</h2>
   ${cls.length ? `<div class="grid-cards">${cls.map(kelas).join('')}</div>` : `<div class="card">${empty('Belum ada kelas. Buat dulu di menu Jadwal.', 'calendar-plus')}<a class="btn pri block" href="#/schedule">Buat jadwal</a></div>`}
   <div class="alerts" style="margin-top:1.2rem">
-    ${admin ? alert(levels.length && !isGaya(levels) ? 1 : 0, '#/curriculum', 'waves', 'warn', 'Ganti ke kurikulum per gaya', 'Sekali ketuk: Bebas → Punggung → Dada → Kupu-kupu') : ''}
+    ${admin ? alert(levels.length && !isGaya(levels) ? 1 : 0, '#/curriculum', 'waves', 'warn', 'Pasang materi rinci per gaya', '122 tahap dari Gaya Bebas sampai Gaya Ganti, sekali ketuk') : ''}
     ${alert(ready.length, '#/students', 'award', 'ok', `${ready.length} siswa siap belajar gaya berikutnya`, 'Semua tahap sudah bintang 5 — buka paspor siswa')}
     ${admin ? alert(unpaid.length, '#/finance', 'wallet', 'warn', `${unpaid.length} siswa belum bayar iuran bulan ini`, `Total ${rp(unpaid.reduce((a, s) => a + tariffOf(s, S.settings), 0))}`) : ''}
   </div>

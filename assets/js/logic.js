@@ -1,5 +1,7 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261227a';
+import { ymd, uid } from './ui.js?v=20261227b';
+import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227b';
+export { susunGaya, perBagian };
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 export const levelOf = (s, levels) => levels.find(l => l.id === s.levelId) || null;
@@ -8,10 +10,11 @@ export const levelOf = (s, levels) => levels.find(l => l.id === s.levelId) || nu
 export const MAX_STAR = 5;
 export const starOf = (s, id) => (s && s.skills && s.skills[id]) ? MAX_STAR : Math.min(MAX_STAR - 1, +((s && s.stars) || {})[id] || 0);
 export function starPatch(s, id, n, date = ymd()) {
-  const skills = { ...(s.skills || {}) }, stars = { ...(s.stars || {}) };
+  const skills = { ...(s.skills || {}) }, stars = { ...(s.stars || {}) }, starAt = { ...(s.starAt || {}), [id]: date }; // starAt = kapan terakhir dinilai
+  if (n <= 0) delete starAt[id];
   if (n >= MAX_STAR) { skills[id] = skills[id] || date; stars[id] = MAX_STAR; }
   else { delete skills[id]; if (n > 0) stars[id] = n; else delete stars[id]; }
-  return { skills, stars };
+  return { skills, stars, starAt };
 }
 export function progress(s, level) {
   if (!level) return { done: 0, total: 0, pct: 0, stars: 0, max: 0 };
@@ -77,15 +80,10 @@ export const fillTpl = (t, v) => (t || '').replace(/\{(\w+)\}/g, (m, k) => v[k] 
 export const sortName = (a, b) => (a.name || '').localeCompare(b.name || '', 'id');
 export const timeSort = (a, b) => (a.day - b.day) || String(a.start).localeCompare(String(b.start));
 
-const L = (order, name, badge, comps) => ({ order, name, badge, competencies: comps.map(n => ({ id: uid(), name: n })) });
-export const defaultLevels = () => [
-  L(1, 'Gaya Bebas', 'Lencana Gaya Bebas', ['Meniup gelembung di dalam air', 'Mengapung telungkup (star float) 5 detik', 'Meluncur telungkup 3 meter', 'Tendangan gaya bebas tanpa papan 10 m', 'Gerakan lengan gaya bebas 10 m', 'Ambil napas ke samping', 'Gaya bebas terkoordinasi 25 m']),
-  L(2, 'Gaya Punggung', 'Lencana Gaya Punggung', ['Mengapung telentang dengan bantuan', 'Meluncur telentang 3 meter', 'Tendangan kaki gaya punggung 10 m', 'Gerakan lengan gaya punggung 10 m', 'Gaya punggung dasar 10 m', 'Gaya punggung 25 m']),
-  L(3, 'Gaya Dada', 'Lencana Gaya Dada', ['Meluncur & posisi badan gaya dada', 'Tendangan gaya dada', 'Gerakan lengan gaya dada', 'Ambil napas gaya dada', 'Gaya dada terkoordinasi 15 m', 'Gaya dada 25 m']),
-  L(4, 'Gaya Kupu-kupu', 'Lencana Gaya Kupu-kupu', ['Gerakan badan bergelombang', 'Tendangan lumba-lumba', 'Gerakan lengan gaya kupu-kupu', 'Ambil napas gaya kupu-kupu', 'Gaya kupu-kupu dasar 10 m', 'Gaya kupu-kupu 25 m'])
-].map(l => ({ ...l, gaya: true }));
-// kurikulum lama (7 level) belum bertanda "gaya"
-export const isGaya = levels => levels.length > 0 && levels.every(l => l.gaya);
+export const defaultLevels = () => susunGaya(uid);
+// true bila kurikulum sudah per gaya DAN memakai materi rinci terbaru
+const BAKU = new Set(MATERI.map(g => g.name));
+export const isGaya = levels => levels.length > 0 && !levels.some(l => !l.gaya || (BAKU.has(l.name) && (l.versi || 1) < VERSI_MATERI));
 
 export const DEFAULT_SETTINGS = {
   name: 'Victoria Swimming Club',
@@ -120,7 +118,7 @@ export const DEFAULT_PROFILE = {
   info: { duration: '60 menit / sesi', frequency: '4x pertemuan dalam satu bulan', days: "Selasa, Jum'at, Sabtu & Minggu", session1: '15.00 – 16.00', session2: '16.00 – 17.00', ages: 'Anak-anak, remaja, dewasa', levelText: 'Pemula – Menengah – Lanjutan' },
   programs: ['Regular', 'Private', 'Khusus'].map(n => ({ name: n, pax: PAX[n], desc: DEFAULT_PROGRAM_DESC[n], priceResident: PRICE_R[n], priceNon: PRICE_N[n] })),
   schedule: [2, 5, 6, 0].flatMap(sesi),
-  levels: ['Gaya Bebas', 'Gaya Punggung', 'Gaya Dada', 'Gaya Kupu-kupu'].map(name => ({ name, badge: 'Lencana ' + name }))
+  levels: MATERI.map(({ name, badge }) => ({ name, badge }))
 };
 
 // ---------- siklus kelas: laporan pertemuan dikelompokkan per 4 (atau sesuai "Sesi per paket") ----------

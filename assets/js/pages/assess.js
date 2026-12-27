@@ -1,6 +1,6 @@
-import { list, get, update } from '../data.js?v=20261227a';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, bar, stars, DAYS } from '../ui.js?v=20261227a';
-import { byOrder, levelOf, nextLevel, progress, isReady, promotionPatch, sortName, starOf, starPatch } from '../logic.js?v=20261227a';
+import { list, get, update } from '../data.js?v=20261227b';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, bar, stars, DAYS } from '../ui.js?v=20261227b';
+import { perBagian, byOrder, levelOf, nextLevel, progress, isReady, promotionPatch, sortName, starOf, starPatch } from '../logic.js?v=20261227b';
 
 // Penilaian bintang di tepi kolam: per tahap (semua siswa) atau per siswa (semua tahap)
 export default async function render(root, [classId]) {
@@ -26,13 +26,14 @@ export default async function render(root, [classId]) {
     ${!lv || !comp ? `<div class="card">${empty('Kelas ini belum punya gaya. Atur di tombol Status pada Jadwal.', 'graduation-cap')}</div>` : !here.length ? `<div class="card">${empty(students.length ? 'Tidak ada siswa di gaya ini.' : 'Belum ada siswa di kelas ini.', 'users')}</div>` : mode === 'comp' ? `
       <div class="card"><label class="f"><span>Tahap (${compIdx + 1}/${comps.length})</span>
         <div class="row gap" style="flex-wrap:nowrap"><button class="icon-btn" id="pv" aria-label="Sebelumnya" ${compIdx === 0 ? 'disabled' : ''}>${ic('chevron-left')}</button>
-        <select id="cp">${comps.map((k, i) => `<option value="${i}" ${i === compIdx ? 'selected' : ''}>${i + 1}. ${esc(k.name)}</option>`).join('')}</select>
+        <select id="cp">${perBagian(comps).map(([g, ks]) => { const o = ks.map(k => { const i = comps.indexOf(k); return `<option value="${i}" ${i === compIdx ? 'selected' : ''}>${i + 1}. ${esc(k.name)}</option>`; }).join(''); return g ? `<optgroup label="${esc(g)}">${o}</optgroup>` : o; }).join('')}</select>
         <button class="icon-btn" id="nx" aria-label="Berikutnya" ${compIdx >= comps.length - 1 ? 'disabled' : ''}>${ic('chevron-right')}</button></div></label>
+        ${comp.ket ? `<p class="small" style="margin:.7rem 0 0"><b>Bintang 5:</b> ${esc(comp.ket)}</p>` : ''}
         <p class="muted small">1 = baru mencoba · 3 = bisa dengan bantuan · 5 = sudah menguasai. Ketuk bintang yang sama untuk menurunkan.</p>
         ${here.map(s => { const n = starOf(s, comp.id), p = progress(s, lv); return `<div class="star-row ${n === 5 ? 'done' : ''}">${avatar(s.name, 'sm')}<span class="nm">${esc(s.name)}<br><small class="muted">⭐ ${p.stars}/${p.max}${isReady({ ...s, levelId: lv.id }, levels) ? ' · siap gaya berikutnya' : ''}</small></span>${stars(n, `data-s="${s.id}" data-k="${comp.id}"`, s.name)}</div>`; }).join('')}</div>` : `
       <div class="list">${here.map(s => { const p = progress(s, lv); const ready = isReady({ ...s, levelId: lv.id }, levels);
         return `<details class="card" data-d="${s.id}" style="padding:0" ${open.has(s.id) ? 'open' : ''}><summary style="padding:.9rem 1rem;cursor:pointer;list-style:none;display:flex;gap:.8rem;align-items:center">${avatar(s.name)}<div style="flex:1;min-width:0"><b>${esc(s.name)}</b><div class="muted small">⭐ ${p.stars}/${p.max} · ${p.done}/${p.total} tahap</div>${bar(p.pct, p.pct === 100 ? 'ok' : '')}</div>${ready ? `<button class="btn pri sm" data-p="${s.id}">${ic('lock-open')} Buka ${esc(nextLevel({ ...s, levelId: lv.id }, levels).name)}</button>` : ''}</summary>
-        <div style="padding:0 1rem 1rem">${comps.map(k => { const n = starOf(s, k.id); return `<div class="star-row ${n === 5 ? 'done' : ''}"><span class="nm">${esc(k.name)}</span>${stars(n, `data-s="${s.id}" data-k="${k.id}"`, k.name)}</div>`; }).join('')}</div></details>`; }).join('')}</div>`}`;
+        <div style="padding:0 1rem 1rem">${perBagian(comps).map(([g, ks]) => (g ? `<p class="sec-title" style="margin:1.1rem 0 .2rem">${esc(g)}</p>` : '') + ks.map(k => { const n = starOf(s, k.id); return `<div class="star-row ${n === 5 ? 'done' : ''}"><span class="nm">${esc(k.name)}</span>${stars(n, `data-s="${s.id}" data-k="${k.id}"`, k.name)}</div>`; }).join('')).join('')}</div></details>`; }).join('')}</div>`}`;
     paint(); bind(); window.scrollTo(0, y);
   };
 

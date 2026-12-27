@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari laporan pertemuan (materi, absen, foto), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227a';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227a';
-import { cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227a';
-import { newPdf, imgFmt } from '../export.js?v=20261227a';
-import { terbilang } from './finance.js?v=20261227a';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227b';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227b';
+import { cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227b';
+import { newPdf, imgFmt } from '../export.js?v=20261227b';
+import { terbilang } from './finance.js?v=20261227b';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
@@ -35,6 +35,9 @@ export default async function render(root, [tab0, cid0, k0]) {
   const tab = TABS.some(t => t[0] === tab0) ? tab0 : 'siklus';
   root.innerHTML = pageHead('Dokumen', 'Terisi otomatis dari laporan pertemuan. Dokumen terbuka setelah satu siklus (4 pertemuan) lengkap.') +
     `<div class="tabs" role="tablist" style="flex-wrap:wrap">${TABS.map(([k, l, i]) => `<a role="tab" href="#/dokumen/${k}" class="${tab === k ? 'on' : ''}">${ic(i)} ${l}</a>`).join('')}</div><div id="db" style="margin-top:1rem"></div>`;
+  // salin tanda tangan pemilik ke pengaturan klub (sekali saja) supaya raport di akun orang tua ikut bertanda tangan
+  if (admin && S.profile.signature && !(S.settings.signatures || {}).coach) await saveSettings({ signatures: { ...mgmt(), coach: S.profile.signature, coachName: S.profile.name } }).catch(() => { });
+  if (!coachSig()) $('#db', root).insertAdjacentHTML('beforebegin', `<div class="note warn" style="margin-top:1rem">${ic('pen-line')}<div style="flex:1"><b>Tanda tangan Anda belum disimpan</b><p class="small" style="margin:.2rem 0 .6rem">Simpan sekali saja, lalu otomatis muncul di laporan, raport, dan invoice.</p><a class="btn pri sm" href="#/settings/ttd">Tambah tanda tangan</a></div></div>`);
   const box = $('#db', root);
   const ctx = { classes, reports, att, students, levels };
   if (tab === 'siklus') tabSiklus(box, ctx);
@@ -86,31 +89,27 @@ function tabSiklus(box, ctx) {
       <div class="grid2" style="margin-top:1rem"><label class="f"><span>Tanda tangan Management (nama)</span><input id="mn" value="${esc(mgmt().managementName || '')}" placeholder="Nama perwakilan Management"></label><label class="f"><span>Nama pelatih</span><input id="cn" value="${esc(c.coach || S.profile.name)}"></label></div>
       <button class="btn pri block" id="mk" style="margin-top:1rem">${ic('file-down')} Unduh Laporan Management (PDF)</button>
       <div class="row gap" style="margin-top:.6rem"><a class="btn ghost sm" href="#/dokumen/raport">Lanjut: 2. Raport Siswa ${ic('arrow-right')}</a></div>
-      <p class="muted small" style="margin:.5rem 0 0">Isi: halaman ringkasan + satu halaman per sesi (materi, rekap kehadiran, foto kegiatan, tanda tangan pelatih & Management).</p></div>`;
+      <p class="muted small" style="margin:.5rem 0 0">Isi: sampul Laporan Tanda Selesai + satu halaman per pertemuan (materi, rekap kehadiran, foto kegiatan, tanda tangan pelatih & Management).</p></div>`;
     paint();
-    $('#mk', out).onclick = e => busy(e.currentTarget, async () => { await pdfSiklus(c, cy, studs, ctx, { mgmtName: $('#mn', out).value.trim(), coach: $('#cn', out).value.trim() }); await markDoc(c, cy.k, 'lap'); });
+    $('#mk', out).onclick = e => busy(e.currentTarget, async () => { const mn = $('#mn', out).value.trim(); if (isAdmin() && mn !== (mgmt().managementName || '')) await saveSettings({ signatures: { ...mgmt(), managementName: mn } }).catch(() => { }); await pdfSiklus(c, cy, studs, ctx, { mgmtName: $('#mn', out).value.trim(), coach: $('#cn', out).value.trim() }); await markDoc(c, cy.k, 'lap'); });
   }, 'sk');
 }
 
 async function pdfSiklus(c, cy, studs, ctx, o) {
   const doc = await newPdf(); const W = doc.internal.pageSize.getWidth();
-  const made = tgl(ymd()); const hadir = cy.reps.reduce((t, r) => t + (r.presentIds || r.present || []).length, 0);
-  let y = band(doc, 'LAPORAN SIKLUS', `${c.name} · Siklus ${cy.k}`, clubName());
-  y = infoBox(doc, y, [['Kelas', c.name], ['Periode', `${tglS(cy.from)} – ${tglS(cy.until)}`], ['Pelatih', o.coach], ['Jadwal', `${DAYS[c.day]}, ${c.start}–${c.end}`], ['Kategori', c.category || '-'], ['Tanggal dibuat', made]]);
-  y = section(doc, y, 'Ringkasan');
-  const cards = [['Total Laporan', `${cy.reps.length} sesi`], ['Total Kehadiran', `${hadir} siswa-hadir`], ['Siswa Terdaftar', `${studs.length} siswa`], ['Siswa Trial', `${cy.reps.filter(r => r.trial).length} siswa`]];
-  const cw = (W - 28 - 9) / 4;
-  cards.forEach(([k, v], i) => { const x = 14 + i * (cw + 3); doc.setFillColor(...LIGHT); doc.roundedRect(x, y, cw, 20, 2, 2, 'F'); doc.setFontSize(8); doc.setTextColor(...MUT); doc.setFont('helvetica', 'normal'); doc.text(k, x + 4, y + 7); doc.setFontSize(12); doc.setTextColor(...BLUE); doc.setFont('helvetica', 'bold'); doc.text(v, x + 4, y + 15); });
-  y += 28;
-  y = section(doc, y, 'Rekap Siklus per Kelas');
-  y = table(doc, y, ['Nama Kelas', 'Siklus', 'Sesi', 'Siswa', 'Status'], [[c.name, `Ke-${cy.k}`, `${cy.reps.length}/${cy.per}`, studs.length, cy.done ? 'Selesai / Perpanjangan' : 'Berjalan']]);
-  y = section(doc, y, 'Rekap Kehadiran Siswa');
-  y = table(doc, y, ['No', 'Nama Siswa', ...cy.reps.map((r, i) => `S${i + 1}\n${tglS(r.date).replace(/ \d{4}$/, '')}`), 'Hadir'], studs.map((s, i) => { const st = cy.reps.map(r => statusOf(s.id, r, ctx.att)); return [i + 1, s.name, ...st.map(v => v || '-'), `${st.filter(v => v === 'H').length}/${cy.reps.length}`]; }), { styles: { halign: 'center' }, columnStyles: { 1: { halign: 'left' } } });
-  doc.setFontSize(8); doc.setTextColor(...MUT); doc.setFont('helvetica', 'normal'); doc.text('H = Hadir · S = Sakit · I = Izin · A = Tidak hadir', 14, y - 2);
-  // satu halaman per sesi
-  cy.reps.forEach((r, i) => {
+  const hadir = cy.reps.reduce((t, r) => t + (r.presentIds || r.present || []).length, 0);
+  // sampul
+  const nm = c.name.toUpperCase(); doc.setFillColor(...BLUE); doc.rect(0, 0, W, 50, 'F'); doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.text(['LAPORAN TANDA SELESAI', nm.startsWith('KELAS') ? nm : 'KELAS ' + nm], 18, 21); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(clubName(), 18, 39.5); doc.text(`Siklus ${cy.k} · ${cy.reps.length} laporan · ${tglP(cy.from)} – ${tglP(cy.until)}`, 18, 45.5);
+  let y = section(doc, 64, 'Ringkasan');
+  [['Total Laporan:', `${cy.reps.length} sesi`], ['Total Kehadiran Tercatat:', `${hadir} siswa-hadir`], ['Total Siswa Trial:', `${cy.reps.filter(r => r.trial).length} siswa`], ['Tanggal Dibuat:', tglP(ymd())]].forEach(([k, v]) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...MUT); doc.text(k, 14, y + 1); doc.setFont('helvetica', 'bold'); doc.setTextColor(...INK); doc.text(v, 64, y + 1); y += 7; });
+  y = section(doc, y + 8, 'Rekap Siklus per Kelas');
+  const rekap = ctx.classes.map(k => ({ k, x: k.id === c.id ? cy : cyclesOf(k, ctx.reports).pop() })).filter(r => r.x && (r.k.id === c.id || r.k.status !== 'Selesai'));
+  y = table(doc, y, ['Nama Kelas', 'Siklus', 'Sesi', 'Sisa', 'Status'], rekap.map(({ k, x }) => [k.name, `Ke-${x.k}`, `${x.reps.length}/${x.per}`, Math.max(0, x.per - x.reps.length), x.done ? 'Selesai/Perpanjangan' : 'Berjalan']), { didParseCell: q => { if (q.section === 'body' && q.column.index === 4) { q.cell.styles.fontStyle = 'bold'; q.cell.styles.textColor = q.cell.raw === 'Berjalan' ? OK : [245, 158, 11]; } } });
+  // satu halaman per pertemuan, terbaru lebih dulu (seperti contoh)
+  cy.reps.map((r, i) => [r, i]).reverse().forEach(([r, i]) => {
     doc.addPage();
-    let yy = band(doc, 'LAPORAN HARIAN KELAS', clubName(), tgl(r.date).replace(/^\w+, /, ''));
+    let yy = band(doc, 'LAPORAN HARIAN KELAS', clubName(), tglP(r.date));
     yy = infoBox(doc, yy, [['Kelas', c.name], ['Tanggal', tgl(r.date)], ['Pelatih', r.author || o.coach], ['Siklus', `Ke-${cy.k} (${i + 1}/${cy.per} sesi)`]]);
     yy = section(doc, yy, 'A. Materi Latihan');
     doc.setFontSize(10); doc.setTextColor(...INK); doc.setFont('helvetica', 'normal');
@@ -122,13 +121,12 @@ async function pdfSiklus(c, cy, studs, ctx, o) {
     const nH = rows.filter(x => x[1] === 'H').length;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...OK); doc.text(`Hadir: ${nH}`, 18, yy); doc.setTextColor(...BAD); doc.text(`Tidak Hadir: ${rows.length - nH}`, 60, yy); yy += 4;
     yy = table(doc, yy, ['No', 'Nama Siswa', 'Status'], rows.map((x, k) => [k + 1, x[0], ST_LABEL[x[1]] || x[1]]).concat(r.trial ? [['', r.trial, 'Trial']] : []), { didParseCell: d => { if (d.section === 'body' && d.column.index === 2) d.cell.styles.textColor = d.cell.raw === 'Hadir' ? OK : d.cell.raw === 'Trial' ? BLUE : BAD; } });
-    if ((r.achievements || []).length) { yy = section(doc, yy, 'Kemampuan Baru Dikuasai'); doc.setFontSize(10); doc.setTextColor(...INK); doc.setFont('helvetica', 'normal'); r.achievements.forEach(a => { const ln = doc.splitTextToSize('• ' + a, W - 34); doc.text(ln, 18, yy); yy += 5.2 * ln.length; }); yy += 3; }
     yy = section(doc, yy, 'C. Foto Kegiatan');
     yy = photos(doc, yy, r.photos || [], 4, 54);
-    signs(doc, yy, [{ title: `Pelatih Renang ${clubName()}`, img: coachSig(), name: r.author || o.coach }, { title: `Management ${clubName()}`, img: mgmt().management, name: o.mgmtName }]);
+    signs(doc, yy, [{ title: 'Pelatih Renang Victoria Square', img: coachSig(), name: r.author || o.coach }, { title: 'Management Victoria Square', img: mgmt().management, name: o.mgmtName }]);
   });
-  footer(doc, `${clubName()} — Laporan Siklus ${cy.k} ${c.name} — Dibuat ${made}`);
-  doc.save(`laporan-siklus-${cy.k}-${slug(c.name)}.pdf`);
+  footer(doc, `${clubName()} - Laporan Harian Terkumpul - Dibuat ${tglP(ymd())}`);
+  doc.save(`LAPORAN Siklus ${cy.k} ${c.name.replace(/[\\/:*?"<>|]/g, '-')}.pdf`);
   toast('PDF laporan siklus diunduh');
 }
 
@@ -172,13 +170,21 @@ export function raportData(s, c, cy, ctx) {
   const lvComp = lv ? (lv.competencies || []) : []; const lvDone = lvComp.filter(k => sk[k.id]).length;
   const starSum = lvComp.reduce((a, k) => a + starOf(s, k.id), 0), starMax = lvComp.length * 5;
   const doneStyles = levels.filter(l => l !== lv && (l.competencies || []).length && l.competencies.every(k => sk[k.id])).map(l => l.name);
+  // tahap yang dilatih / dinilai di siklus ini (lintas gaya bila siswa naik gaya di tengah siklus)
+  const matSet = new Set(st.filter(x => x.v === 'H').flatMap(x => x.r.materials || [])), at = s.starAt || {};
+  let latih = levels.flatMap(l => (l.competencies || []).map(k => ({ ...k, gaya: l.name, n: starOf(s, k.id) }))).filter(k => matSet.has(k.name) || (at[k.id] >= cy.from && at[k.id] <= cy.until) || newSkills.some(x => x.id === k.id));
+  if (!latih.length) latih = lvComp.map(k => ({ ...k, gaya: lv.name, n: starOf(s, k.id) })).filter(k => k.n);
   const mats = [...new Set(st.filter(x => x.v === 'H').flatMap(x => x.r.materials || []))];
   const pics = st.filter(x => x.v === 'H').flatMap(x => x.r.photos || []).slice(0, 2);
-  return { starSum, starMax, doneStyles, st, nH, lv, lvComp, lvDone, newSkills, mats, pics, pct: cy.reps.length ? Math.round(nH / cy.reps.length * 100) : 0 };
+  return { latih, starSum, starMax, doneStyles, st, nH, lv, lvComp, lvDone, newSkills, mats, pics, pct: cy.reps.length ? Math.round(nH / cy.reps.length * 100) : 0 };
 }
 const autoNote = (s, d) => d.pct >= 75
-  ? `${s.name.split(' ')[0]} rajin hadir dan mengikuti latihan dengan baik. Pertahankan semangatnya dan terus berlatih pernapasan di rumah.`
-  : `${s.name.split(' ')[0]} perlu lebih rutin hadir agar perkembangan kemampuannya lebih cepat. Kami tunggu di sesi berikutnya!`;
+  ? `${s.name.split(' ')[0]} menunjukkan perkembangan yang baik selama siklus ini. Mohon tetap semangat dan rutin berlatih pada siklus berikutnya.`
+  : `${s.name.split(' ')[0]} sudah berusaha dengan baik pada siklus ini. Mohon lebih rutin hadir pada siklus berikutnya agar kemampuannya berkembang lebih cepat.`;
+// kalimat perpanjangan siklus (tarif sesuai kategori & status penghuni)
+export const perpanjangan = (s, cy) => { const t = tariffOf(s, S.settings); return ['Siklus latihan ' + s.name + ` telah selesai (${cy.reps.length}/${cy.per} pertemuan). Untuk melanjutkan program latihan pada siklus berikutnya, mohon lakukan pembayaran perpanjangan${t ? ' sebesar ' : ''}`, t ? rp(t) : '', ' ke admin Management.']; };
+export const periode = cy => { const a = bulan(cy.from.slice(0, 7)), b = bulan(cy.until.slice(0, 7)); return a === b ? a : `${a.slice(-4) === b.slice(-4) ? a.slice(0, -5) : a} – ${b}`; };
+const tglP = d => tgl(d).replace(/^[^,]+, /, '');
 const savedNote = (s, c, cy) => (s.raportNotes || {})[`${c.id}_${cy.k}`];
 export const noteText = (s, c, cy, d) => savedNote(s, c, cy) || autoNote(s, d);
 const coachName = c => c.coach || (role() === 'parent' ? (mgmt().coachName || 'Pelatih') : S.profile.name);
@@ -195,40 +201,61 @@ const raportWa = (s, c, cy, d, note) => [
   'Raport lengkap (PDF) kami lampirkan. Terima kasih 🙏', '', `*${S.profile.name}*`, clubName()
 ].join('\n');
 
+// Format sama dengan contoh "Laporan Siklus & Evaluasi Siswa", penilaiannya memakai bintang 1–5
+const NAVY = [27, 54, 93], TEAL = [15, 118, 110], ABU = [248, 249, 252], TEKS = [55, 65, 81];
 export async function pdfRaport(studs, c, cy, ctx, noteOf) {
-  const doc = await newPdf(); const W = doc.internal.pageSize.getWidth();
+  const [doc, logoL, logoR] = await Promise.all([newPdf(), gambar('assets/img/logo-victoria-swimm.png'), gambar('assets/img/victoria-square.png')]);
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 18, IW = W - M * 2;
+  const judul = (y, t) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...NAVY); doc.text(t, M, y); return y + 4; };
+  const tabel = (y, o) => { doc.autoTable({ startY: y, theme: 'plain', margin: { left: M, right: M, top: 20, bottom: 18 }, ...o, styles: { font: 'times', fontSize: 10.5, textColor: TEKS, cellPadding: 1.75, valign: 'middle', ...(o.styles || {}) } }); return doc.lastAutoTable.finalY; };
   studs.forEach((s, idx) => {
     if (idx) doc.addPage();
     const d = raportData(s, c, cy, ctx);
-    let y = band(doc, 'RAPORT PERKEMBANGAN SISWA', clubName(), `Siklus ${cy.k} · ${tglS(cy.from)} – ${tglS(cy.until)}`);
-    y = infoBox(doc, y, [['Nama Siswa', s.name], ['Kelas', `${c.name} (${c.category || s.category || '-'})`], ['Umur', s.age ? s.age + ' tahun' : '-'], ['Jadwal', `${DAYS[c.day]}, ${c.start}–${c.end}`], ['Gaya', d.lv ? d.lv.name : '-'], ['Pelatih', coachName(c)], ['Siklus siswa', s.cycle ? `Ke-${cycleAt(s, cy.until)}` : `Ke-${cy.k}`], ['Orang tua', s.parentName || '-']]);
-    y = section(doc, y, 'A. Kehadiran');
-    y = table(doc, y, [...d.st.map((x, i) => `Sesi ${i + 1}
-${tglS(x.r.date)}`), 'Kehadiran'], [[...d.st.map(x => ST_LABEL[x.v] || '-'), `${d.pct}% (${d.nH}/${cy.reps.length})`]], { styles: { halign: 'center', fontSize: 9, cellPadding: 2.4, textColor: INK }, didParseCell: q => { if (q.section === 'body') q.cell.styles.textColor = q.cell.raw === 'Hadir' ? OK : q.cell.raw === '-' ? MUT : String(q.cell.raw).includes('%') ? BLUE : BAD; if (q.section === 'body' && String(q.cell.raw).includes('%')) q.cell.styles.fontStyle = 'bold'; } });
-    y = section(doc, y, 'B. Perkembangan Kemampuan');
-    if (d.lv) {
-      doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...INK); doc.text(`${d.lv.name}: ${d.starSum} dari ${d.starMax} bintang, ${d.lvDone} dari ${d.lvComp.length} tahap dikuasai${d.doneStyles.length ? `. Sudah lulus: ${d.doneStyles.join(', ')}` : ''}`, 14, y);
-      const bw = W - 28, pct = d.starMax ? d.starSum / d.starMax : 0; doc.setFillColor(226, 232, 240); doc.roundedRect(14, y + 2.5, bw, 3.5, 1.5, 1.5, 'F'); if (pct) { doc.setFillColor(...BLUE2); doc.roundedRect(14, y + 2.5, bw * pct, 3.5, 1.5, 1.5, 'F'); } y += 11;
-      // kompetensi dua kolom; "(baru)" = baru dikuasai di siklus ini
-      const isNew = id => { const dt = (s.skills || {})[id]; return dt && dt >= cy.from && dt <= cy.until; };
-      const cell = (k, i) => k ? [`${i + 1}. ${k.name}${isNew(k.id) ? ' (baru)' : ''}`, starOf(s, k.id)] : ['', ''];
-      const half = Math.ceil(d.lvComp.length / 2);
-      const body = Array.from({ length: half }, (_, r) => [...cell(d.lvComp[r], r), ...cell(d.lvComp[r + half], r + half)]);
-      y = table(doc, y, ['Tahap', 'Bintang', 'Tahap', 'Bintang'], body, { styles: { fontSize: 8.5, cellPadding: 1.8, textColor: INK }, columnStyles: { 1: { cellWidth: 25 }, 3: { cellWidth: 25 } }, didParseCell: q => { if (q.section === 'body' && q.column.index % 2) q.cell.text = ['']; }, didDrawCell: q => { if (q.section === 'body' && typeof q.cell.raw === 'number') pdfStars(doc, q.cell.x + 4, q.cell.y + q.cell.height / 2, q.cell.raw); } });
-    } else { doc.setFontSize(10); doc.setTextColor(...MUT); doc.text('Gaya belum ditetapkan.', 14, y); y += 8; }
-    if (d.newSkills.length) { doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(...OK); doc.text(`${d.newSkills.length} kemampuan baru dikuasai di siklus ini (bertanda "baru")`, 14, y - 3); y += 3; }
-    y = section(doc, y, 'C. Materi yang Dipelajari');
-    doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...INK);
-    { const ms = d.mats.length ? d.mats : ['-']; const half = Math.ceil(ms.length / 2), colW = (W - 36) / 2; let y2 = y; ms.forEach((m, k) => { const col = ms.length > 3 && k >= half ? 1 : 0; const yy = ms.length > 3 ? (col ? y2 + (k - half) * 5 : y2 + k * 5) : y + k * 5; doc.text(doc.splitTextToSize(`${k + 1}. ${m}`, colW)[0], 18 + col * (colW + 4), yy); }); y += (ms.length > 3 ? half : ms.length) * 5 + 3; }
-    y = section(doc, y, 'D. Catatan Pelatih');
-    y = ensure(doc, y, 20);
-    const nt = doc.splitTextToSize(noteOf(s), W - 36); const nh = nt.length * 5.2 + 8; doc.setFillColor(...LIGHT); doc.roundedRect(14, y - 4, W - 28, nh, 2, 2, 'F'); doc.setTextColor(...INK); doc.setFont('helvetica', 'italic'); doc.text(nt, 18, y + 1.5); y += nh + 4;
-    // foto hanya bila muat di halaman yang sama (raport tetap 1 halaman per siswa)
-    if (d.pics.length && doc.internal.pageSize.getHeight() - 18 - 54 - (y + 8) >= 36) { y = section(doc, y, 'E. Foto Kegiatan'); y = photos(doc, y, d.pics, 2, 54); }
-    signs(doc, y, [{ title: 'Pelatih,', img: coachSig(), name: coachName(c) }, { title: 'Orang Tua / Wali,', img: '', name: s.parentName || '' }]);
+    // kepala: dua logo + judul
+    if (logoL) doc.addImage(logoL, 'PNG', M, 11, 27, 19.8); if (logoR) doc.addImage(logoR, 'PNG', W - M - 33, 11.5, 33, 19.3);
+    const cx = W / 2 - 3;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...TEAL); doc.text(clubName().toUpperCase(), cx, 17, { align: 'center' });
+    doc.setFontSize(14.5); doc.setTextColor(...NAVY); doc.text('LAPORAN SIKLUS & EVALUASI SISWA', cx, 24, { align: 'center' });
+    doc.setFont('times', 'italic'); doc.setFontSize(11); doc.setTextColor(...TEKS); doc.text(`Laporan Hasil Pembelajaran — Siklus ke-${s.cycle ? cycleAt(s, cy.until) : cy.k}`, cx, 30.5, { align: 'center' });
+    // informasi siswa & program
+    let y = judul(39, 'INFORMASI SISWA & PROGRAM');
+    const tebal = { fontStyle: 'bold', textColor: NAVY };
+    y = tabel(y, { body: [['Nama Siswa', s.name, 'Periode Siklus', periode(cy)], ['Gaya', d.lv ? d.lv.name : '-', 'Jumlah Pertemuan', `${cy.reps.length} Sesi`], ['Program', `Swimming Class ${c.category || s.category || ''}`, 'Kehadiran', `${d.nH} dari ${cy.reps.length} sesi (${d.pct}%)`], ['Pelatih', coachName(c), 'Tanggal Laporan', tglP(cy.until)]], columnStyles: { 0: { ...tebal, cellWidth: 30 }, 2: { ...tebal, cellWidth: 38 } }, didParseCell: q => { if (q.row.index % 2 === 0) q.cell.styles.fillColor = ABU; } });
+    // evaluasi kemampuan (bintang)
+    y = judul(y + 8.5, 'EVALUASI KEMAMPUAN SISWA');
+    doc.setFont('times', 'bold'); doc.setFontSize(10.5); doc.setTextColor(...TEKS); doc.text(`Kemampuan yang Dilatih Pada Siklus Ini (${d.latih.length} Indikator):`, M, y + 2.5); y += 5.5;
+    if (d.latih.length) {
+      const half = Math.ceil(d.latih.length / 2), sel2 = k => k ? [k.name, k.n] : ['', null];
+      const g = { lineColor: [120, 130, 120] }, sw = 25;
+      y = tabel(y, { body: Array.from({ length: half }, (_, r) => [...sel2(d.latih[r]), ...sel2(d.latih[r + half])]), styles: { fontSize: 10, fillColor: [234, 239, 222], cellPadding: 1.7 },
+        columnStyles: { 0: { ...g, cellWidth: IW / 2 - sw, lineWidth: { left: 0.2, top: 0.2, bottom: 0.2 } }, 1: { ...g, cellWidth: sw, lineWidth: { right: 0.2, top: 0.2, bottom: 0.2 } }, 2: { ...g, cellWidth: IW / 2 - sw, lineWidth: { left: 0.2, top: 0.2, bottom: 0.2 } }, 3: { ...g, cellWidth: sw, lineWidth: { right: 0.2, top: 0.2, bottom: 0.2 } } },
+        didParseCell: q => { if (q.column.index % 2) q.cell.text = ['']; }, didDrawCell: q => { if (typeof q.cell.raw === 'number' && q.column.index % 2) pdfStars(doc, q.cell.x + 3.6, q.cell.y + q.cell.height / 2, q.cell.raw); } });
+    } else { doc.setFont('times', 'italic'); doc.text('Belum ada kemampuan yang dinilai pada siklus ini.', M, y + 2); y += 5; }
+    doc.setFont('times', 'italic'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text('1 bintang = baru mencoba · 3 bintang = bisa dengan bantuan · 5 bintang = sudah menguasai', M, y + 4.5);
+    if (d.lv) { doc.setFont('times', 'bold'); doc.setTextColor(...NAVY); doc.text(`Total ${d.lv.name}: ${d.starSum}/${d.starMax} bintang`, W - M, y + 4.5, { align: 'right' }); }
+    y += 4.5;
+    // rekap kehadiran
+    y = judul(ensure(doc, y + 8.5, 20 + cy.reps.length * 7.5), 'REKAP KEHADIRAN');
+    y = tabel(y, { head: [['Sesi', 'Tanggal', 'Kelas', 'Status Kehadiran']], body: d.st.map((x, i) => [i + 1, tglP(x.r.date), c.name, ST_LABEL[x.v] || '-']), styles: { halign: 'center' }, headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 20 } },
+      didParseCell: q => { if (q.section !== 'body') return; if (q.row.index % 2) q.cell.styles.fillColor = ABU; if (q.column.index === 3) { q.cell.styles.fontStyle = 'bold'; q.cell.styles.textColor = q.cell.raw === 'Hadir' ? TEAL : BAD; } } });
+    // evaluasi pelatih
+    doc.setFont('times', 'italic'); doc.setFontSize(11); const nt = doc.splitTextToSize(`“ ${noteOf(s)} ”`, IW - 8), nh = nt.length * 5 + 6;
+    y += 8.5; if (y + nh + 72 > H - 8) { doc.addPage(); y = 22; }
+    y = judul(y, 'EVALUASI PELATIH');
+    doc.setFillColor(...ABU); doc.rect(M, y, IW, nh, 'F'); doc.setFont('times', 'italic'); doc.setFontSize(11); doc.setTextColor(...TEKS); doc.text(nt, M + 4, y + 6.5); y += nh + 4.5;
+    // notifikasi perpanjangan
+    const [a, uang, z] = perpanjangan(s, cy); doc.setFont('times', 'normal'); doc.setFontSize(10.5);
+    const kata = (a + uang + z).split(' '), baris = [[]]; let lebar = 0; const spasi = doc.getTextWidth(' '); const emas = [180, 83, 9];
+    kata.forEach((t, i) => { const on = uang && i >= a.trim().split(' ').length && i < a.trim().split(' ').length + uang.split(/\s/).length; const l = doc.getTextWidth(t); if (lebar + l > IW - 10) { baris.push([]); lebar = 0; } baris[baris.length - 1].push([t, on, lebar]); lebar += l + spasi + (on ? 0.6 : 0); });
+    const ph = baris.length * 5 + 11; doc.setFillColor(254, 243, 199); doc.rect(M, y, IW, ph, 'F');
+    doc.setFont('times', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...emas); doc.text('NOTIFIKASI PERPANJANGAN SIKLUS', M + 4, y + 6.5); doc.setFontSize(10.5);
+    baris.forEach((b, i) => b.forEach(([t, on, x]) => { doc.setFont('times', on ? 'bold' : 'normal'); doc.setTextColor(...(on ? emas : TEKS)); doc.text(t, M + 4 + x, y + 12.5 + i * 5); })); y += ph + 5;
+    // tanda tangan pelatih
+    const tx = W - M - 38; doc.setFont('times', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...INK); doc.text('Mengetahui,', tx, y + 2, { align: 'center' }); doc.text('Pelatih Victoria Swim', tx, y + 7, { align: 'center' });
+    const sg = coachSig(); if (sg) { try { ttdGambar(doc, sg, tx, y + 27, 42, 18); } catch { } }
+    doc.setFont('times', 'bold'); doc.text(coachName(c), tx, y + 30, { align: 'center' });
   });
-  footer(doc, `${clubName()} — Raport Siklus ${cy.k} — ${c.name}`);
-  doc.save(studs.length === 1 ? `raport-${slug(studs[0].name)}-siklus-${cy.k}.pdf` : `raport-${slug(c.name)}-siklus-${cy.k}.pdf`);
+  doc.save(studs.length === 1 ? `Laporan_Siklus_${slug(studs[0].name)}_Siklus${cy.k}_Victoria-Swim.pdf` : `Laporan_Siklus_${slug(c.name)}_Siklus${cy.k}_semua-siswa.pdf`);
   toast(studs.length === 1 ? 'Raport diunduh' : `${studs.length} raport diunduh dalam 1 PDF`);
 }
 
@@ -242,7 +269,8 @@ function tabHonor(box, ctx) {
   if (!withRep.length) { box.innerHTML = lockedCard(ctx); return; }
   const pick = {}; // classId → siklus
   withRep.forEach(c => { const wait = doneOf(c).find(x => !docOf(c, x.k).inv); if (wait) pick[c.id] = wait.k; });
-  const no = `INV/HNR/${ym().replace('-', '/')}/${String(Math.floor(Math.random() * 900) + 100)}`;
+  // nomor urut: INV/VSC/tahun/bulan/001, naik setiap invoice dibuat
+  const no = `INV/VSC/${ym().replace('-', '/')}/${String((+inv.seq || 0) + 1).padStart(3, '0')}`;
   box.innerHTML = `<p class="muted small" style="margin-top:0">Centang kelas yang mau ditagihkan, lalu unduh.</p><div id="hl" class="list"></div>
     <details class="card" style="margin-top:1rem" ${pref.number || inv.number ? '' : 'open'}><summary style="cursor:pointer;font-weight:700">Data rekening, penerima & fee</summary><div style="margin-top:.8rem"><form class="form grid2" id="hf" onsubmit="return false">
       <label class="f"><span>No. Invoice</span><input name="no" value="${esc(no)}"></label>
@@ -292,7 +320,7 @@ function tabHonor(box, ctx) {
     const x = Object.fromEntries(new FormData($('#hf', box)));
     try { localStorage.setItem('sp_invoice_pref', JSON.stringify({ to: x.to, coach: x.coach, bank: x.bank, number: x.number, holder: x.holder })); } catch { }
     busy(btn, async () => {
-      if (isAdmin()) await saveSettings({ invoice: { ...(S.settings.invoice || {}), to: x.to, bank: x.bank, number: x.number, holder: x.holder }, honorFee: fee }).catch(() => { });
+      if (isAdmin()) await saveSettings({ invoice: { ...(S.settings.invoice || {}), to: x.to, bank: x.bank, number: x.number, holder: x.holder, seq: Math.max(+(S.settings.invoice || {}).seq || 0, +(String(x.no).match(/(\d+)\s*$/) || [])[1] || 0) }, honorFee: fee }).catch(() => { });
       await pdfHonor(rows, x, fee);
       for (const r of rows) await markDoc(r.c, r.cy.k, 'inv');
       pick_clear(); draw();
@@ -304,7 +332,7 @@ async function pdfHonor(rows, x, fee) {
   const doc = await newPdf(); const W = doc.internal.pageSize.getWidth();
   const total = rows.reduce((t, r) => t + r.sub, 0);
   const from = rows.map(r => r.cy.from).sort()[0], until = rows.map(r => r.cy.until).sort().pop();
-  const period = `${bulan(from.slice(0, 7))}${from.slice(0, 7) !== until.slice(0, 7) ? ' – ' + bulan(until.slice(0, 7)) : ''}`;
+  const period = periode({ from, until });
   const subject = x.subject || `Honor Pelatih Kelas ${rows.map(r => r.c.name).join(' & ')}`;
   // kepala
   doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...BLUE); doc.text(clubName().toUpperCase(), 14, 20);
@@ -320,7 +348,7 @@ async function pdfHonor(rows, x, fee) {
   const usedCat = [...new Set(rows.map(r => r.c.category))];
   kv(14 + half + 4, y + 14, 'Pelatih:', x.coach); kv(14 + half + 4, y + 20.5, 'Periode:', period); kv(14 + half + 4, y + 27, 'Honor:', usedCat.map(k => `${k} ${rp(fee[k] || 0)}`).join(' · ') + ' /siswa');
   y += 44;
-  y = section(doc, y, '1. Rincian Pelaksanaan Kelas');
+  y = section(doc, y, `1. Rincian Pelaksanaan Kelas ${rows.map(r => r.c.name).join(' & ')}`);
   y = table(doc, y, ['No', 'Nama Kelas', 'Jumlah Sesi', 'Jumlah Siswa', 'Total Kehadiran', 'Status Siklus'], rows.map((r, i) => [i + 1, String(r.c.name).toLowerCase().includes(String(r.c.category).toLowerCase()) ? r.c.name : `${r.c.category} - ${r.c.name}`, `${r.cy.reps.length} / ${r.cy.per} Sesi`, `${r.studs.length} Siswa`, `${r.hadir} Hadir`, `${r.cy.done ? 'Selesai' : 'Berjalan'} (${r.cy.reps.length}/${r.cy.per}) · Siklus ${r.cy.k}`]), { columnStyles: { 0: { halign: 'center', cellWidth: 10 } } });
   y = section(doc, y, '2. Rincian Siswa & Perhitungan Fee Pelatih');
   y = table(doc, y, ['No', 'Nama Kelas', 'Daftar Siswa Terdaftar', 'Jumlah Siswa', 'Fee / Siswa', 'Subtotal'], rows.map((r, i) => [i + 1, r.c.name, r.studs.map(s => s.name).join(', '), r.studs.length, rp(r.f), rp(r.sub)]), { columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 3: { halign: 'center' }, 4: { halign: 'right' }, 5: { halign: 'right', fontStyle: 'bold' } } });
@@ -333,8 +361,8 @@ async function pdfHonor(rows, x, fee) {
   doc.setFontSize(9); rows.forEach((r, i) => { doc.setFont('helvetica', 'normal'); doc.setTextColor(...INK); doc.text(`Subtotal ${r.c.name}:`, tx + 5, y + 7 + i * 5.5); doc.setFont('helvetica', 'bold'); doc.text(rp(r.sub), tx + half - 8, y + 7 + i * 5.5, { align: 'right' }); });
   const ty = y + 9 + rows.length * 5.5; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text('TOTAL TAGIHAN:', tx + 5, ty); doc.setFontSize(16); doc.setTextColor(...BLUE); doc.text(rp(total), tx + 5, ty + 8);
   y += Math.max(th, 34) + 6;
-  doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text(doc.splitTextToSize(`Terbilang: ${terbilang(total)} rupiah`, W - 28), 14, y); y += 10;
-  signs(doc, y, [{ title: 'Yang Mengajukan,', img: coachSig(), name: x.coach, sub: 'Pelatih Utama' }, { title: 'Mengetahui, Management', img: mgmt().management, name: mgmt().managementName || '' }]);
+  y += 6;
+  signs(doc, y, [{ title: 'Yang Mengajukan,', img: coachSig(), name: x.coach, sub: 'Pelatih Utama' }, null]);
   footer(doc, `${clubName()} — Invoice ${x.no}`);
   doc.save(`invoice-honor-${x.no.replace(/\//g, '-')}.pdf`);
   toast('PDF invoice honor diunduh');
@@ -435,13 +463,16 @@ function photos(doc, y, ps, max, reserve = 0) {
   });
   return y + 2;
 }
+// tempel tanda tangan sesuai perbandingan aslinya (tidak gepeng), alasnya di garis nama
+function ttdGambar(doc, img, cx, bawah, mw, mh) { const p = doc.getImageProperties(img), k = Math.min(mw / p.width, mh / p.height), w = p.width * k, h = p.height * k; doc.addImage(img, imgFmt(img), cx - w / 2, bawah - h, w, h); }
 function signs(doc, y, blocks) {
   const W = doc.internal.pageSize.getWidth(); y = ensure(doc, y + 2, 36);
   const colW = (W - 28) / blocks.length;
   blocks.forEach(b => {
+    if (!b) return;
     const i = blocks.indexOf(b); const cx = 14 + colW * i + colW / 2;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...INK); doc.text(b.title, cx, y, { align: 'center' });
-    if (b.img) { try { doc.addImage(b.img, imgFmt(b.img), cx - 20, y + 2.5, 40, 17); } catch { } }
+    if (b.img) { try { ttdGambar(doc, b.img, cx, y + 23, 44, 20); } catch { } }
     doc.setDrawColor(148, 163, 184); doc.setLineWidth(0.3); doc.line(cx - 32, y + 22, cx + 32, y + 22);
     doc.text(b.name || ' ', cx, y + 27, { align: 'center' });
     if (b.sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text(b.sub, cx, y + 32, { align: 'center' }); }
@@ -449,13 +480,16 @@ function signs(doc, y, blocks) {
   return y + 36;
 }
 // 5 bintang digambar sebagai bentuk (huruf bawaan PDF tidak punya simbol bintang)
-function pdfStars(doc, x, y, n) {
+function pdfStars(doc, x, y, n, kosong = [200, 206, 194]) {
   for (let i = 0; i < 5; i++) {
     const pt = k => { const r = k % 2 ? 0.75 : 1.8, a = -Math.PI / 2 + k * Math.PI / 5; return [x + i * 4.1 + r * Math.cos(a), y + r * Math.sin(a)]; };
-    const p = Array.from({ length: 10 }, (_, k) => pt(k)); doc.setFillColor(...(i < n ? [245, 158, 11] : [218, 224, 232]));
+    const p = Array.from({ length: 10 }, (_, k) => pt(k)); doc.setFillColor(...(i < n ? [245, 158, 11] : kosong));
     doc.lines(p.slice(1).map((q, k) => [q[0] - p[k][0], q[1] - p[k][1]]), p[0][0], p[0][1], [1, 1], 'F', true);
   }
 }
+// gambar logo → data PNG kecil (disimpan sementara supaya cepat)
+const logoCache = {};
+const gambar = src => logoCache[src] ??= new Promise(res => { const im = new Image(); im.onload = () => { const k = Math.min(1, 420 / im.width), cv = document.createElement('canvas'); cv.width = im.width * k; cv.height = im.height * k; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/png')); }; im.onerror = () => res(null); im.src = src; });
 function footer(doc, text) {
   const n = doc.getNumberOfPages(); const W = doc.internal.pageSize.getWidth(); const H = doc.internal.pageSize.getHeight();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3); doc.line(14, H - 13, W - 14, H - 13); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUT); doc.text(text, 14, H - 8); doc.text(`Halaman ${i} dari ${n}`, W - 14, H - 8, { align: 'right' }); }

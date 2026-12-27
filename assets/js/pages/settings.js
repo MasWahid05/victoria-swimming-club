@@ -1,6 +1,6 @@
-import { S, DEMO, get, set, list, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js?v=20261227a';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, fd, compressImage, rp, confirmDlg, uid } from '../ui.js?v=20261227a';
-import { fillTpl, byOrder, DEFAULT_PROFILE, DEFAULT_PROGRAM_DESC } from '../logic.js?v=20261227a';
+import { S, DEMO, get, set, list, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js?v=20261227b';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, fd, compressImage, rp, confirmDlg, uid } from '../ui.js?v=20261227b';
+import { fillTpl, byOrder, DEFAULT_PROFILE, DEFAULT_PROGRAM_DESC } from '../logic.js?v=20261227b';
 
 const TABS = [
   { k: 'profil', l: 'Profil Saya', d: 'Informasi akun & template pesan', i: 'user', all: true },
@@ -11,9 +11,9 @@ const TABS = [
   { k: 'promo', l: 'Tarif & Halaman Depan', d: 'Tarif, rekening, & profil klub', i: 'globe' }
 ];
 
-export default async function (root) {
+export default async function (root, parts = []) {
   const tabs = TABS.filter(t => t.all || (t.staff && isStaff()) || isAdmin());
-  let cur = sessionStorage.getItem('sp_set_tab') || 'profil'; if (!tabs.some(t => t.k === cur)) cur = 'profil';
+  let cur = parts[0] || sessionStorage.getItem('sp_set_tab') || 'profil'; if (!tabs.some(t => t.k === cur)) cur = 'profil';
   root.innerHTML = pageHead('Pengaturan', 'Kelola akun, tampilan, dan tim Anda') + `<div class="cols" style="grid-template-columns:minmax(0,1fr)"><nav class="quick" id="tb" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${tabs.map(t => `<a href="javascript:void 0" data-k="${t.k}" style="${t.k === cur ? 'background:var(--soft);outline:2px solid var(--pri)' : ''}">${ic(t.i)}<span><b>${t.l}</b><br><small class="muted" style="font-weight:500">${t.d}</small></span></a>`).join('')}</nav><div id="tp"></div></div>`;
   const show = async k => {
     cur = k; try { sessionStorage.setItem('sp_set_tab', k); } catch { }
@@ -69,30 +69,49 @@ async function tampilan(box) {
 async function ttd(box) {
   const sig = S.settings.signatures || {}; let mine = S.profile.signature || ''; let mg = sig.management || '';
   box.innerHTML = `<div class="cols even">
-    <div class="card"><h2>Tanda tangan saya (pelatih)</h2><p class="muted small">Dipakai di Invoice Honor.</p>${pad('a', mine)}<div class="row gap" style="margin-top:.6rem"><button class="btn ghost sm" data-clr="a">Bersihkan</button><button class="btn pri sm" id="sa">${ic('check')} Simpan</button></div></div>
-    ${isAdmin() ? `<div class="card"><h2>Tanda tangan management</h2><p class="muted small">Dipakai di kwitansi & invoice.</p><label class="f"><span>Nama penanda tangan</span><input id="mn" value="${esc(sig.managementName || '')}"></label>${pad('b', mg)}<div class="row gap" style="margin-top:.6rem"><button class="btn ghost sm" data-clr="b">Bersihkan</button><button class="btn pri sm" id="sb">${ic('check')} Simpan</button></div></div>` : ''}
+    <div class="card"><h2>Tanda tangan saya (pelatih)</h2><p class="muted small">Otomatis muncul di laporan management, raport siswa, dan invoice.</p>${pad('a', mine)}<div class="row gap" style="margin-top:.6rem"><label class="btn ghost sm">${ic('upload')} Unggah gambar<input type="file" accept="image/*" data-up="a" hidden></label><button class="btn ghost sm" data-clr="a">Bersihkan</button><button class="btn pri sm" id="sa">${ic('check')} Simpan</button></div></div>
+    ${isAdmin() ? `<div class="card"><h2>Tanda tangan management</h2><p class="muted small">Otomatis muncul di laporan management dan kwitansi.</p><label class="f"><span>Nama penanda tangan</span><input id="mn" value="${esc(sig.managementName || '')}"></label>${pad('b', mg)}<div class="row gap" style="margin-top:.6rem"><label class="btn ghost sm">${ic('upload')} Unggah gambar<input type="file" accept="image/*" data-up="b" hidden></label><button class="btn ghost sm" data-clr="b">Bersihkan</button><button class="btn pri sm" id="sb">${ic('check')} Simpan</button></div></div>` : ''}
   </div>`;
-  const pads = {}; $$('canvas.sig', box).forEach(c => pads[c.dataset.p] = drawPad(c));
+  const pads = {};
+  // ukuran area gambar baru diketahui setelah halaman benar-benar tampil
+  const siap = () => { const cs = $$('canvas.sig', box); if (cs.length && !cs[0].getBoundingClientRect().width) { if (n++ < 100) setTimeout(siap, 50); return; } cs.forEach(c => pads[c.dataset.p] = drawPad(c)); }; let n = 0; siap();
   $$('[data-clr]', box).forEach(b => b.onclick = () => pads[b.dataset.clr].clear());
-  $('#sa', box).onclick = e => busy(e.currentTarget, async () => { const d = pads.a.data(); await update('users', S.user.uid, { signature: d }); S.profile.signature = d; toast('Tanda tangan disimpan'); });
-  const sb = $('#sb', box); if (sb) sb.onclick = e => busy(e.currentTarget, async () => { await saveSettings({ signatures: { ...sig, management: pads.b.data(), managementName: $('#mn', box).value.trim() } }); toast('Tanda tangan management disimpan'); });
+  $$('[data-up]', box).forEach(i => i.onchange = async () => { const f = i.files[0]; if (!f) return; const url = URL.createObjectURL(f); try { pads[i.dataset.up].load(await rapikan(url)); toast('Gambar dimuat, tekan Simpan'); } catch { toast('Gambar tidak bisa dibaca', 'err'); } URL.revokeObjectURL(url); i.value = ''; });
+  $('#sa', box).onclick = e => busy(e.currentTarget, async () => {
+    const d = pads.a.data() && await rapikan(pads.a.data()); await update('users', S.user.uid, { signature: d }); S.profile.signature = d;
+    // salinan di pengaturan klub supaya raport yang diunduh orang tua juga bertanda tangan
+    if (isAdmin()) await saveSettings({ signatures: { ...(S.settings.signatures || {}), coach: d, coachName: S.profile.name } });
+    toast('Tanda tangan disimpan');
+  });
+  const sb = $('#sb', box); if (sb) sb.onclick = e => busy(e.currentTarget, async () => { await saveSettings({ signatures: { ...(S.settings.signatures || {}), management: pads.b.data() && await rapikan(pads.b.data()), managementName: $('#mn', box).value.trim() } }); toast('Tanda tangan management disimpan'); });
 }
 const pad = (k, img) => `<canvas class="sig" data-p="${k}" data-img="${img ? 'y' : ''}" aria-label="Area tanda tangan"></canvas>${img ? `<img src="${img}" hidden data-src="${k}" alt="">` : ''}<p class="muted small">Tanda tangani dengan jari atau mouse.</p>`;
+// latar putih → transparan, lalu potong sisi kosong supaya tanda tangan pas di dokumen
+function rapikan(src) {
+  return new Promise((res, rej) => { const im = new Image(); im.onerror = rej; im.onload = () => {
+    const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); const w = c.width = Math.round(im.width * k), h = c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h), d = px.data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let i = 0; i < d.length; i += 4) { const t = Math.min(d[i], d[i + 1], d[i + 2]); if (t > 205) d[i + 3] = 0; else if (t > 150) d[i + 3] = Math.round(d[i + 3] * (205 - t) / 55); if (d[i + 3] > 40) { const p = i / 4, x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+    if (x1 < 0) return res(''); g.putImageData(px, 0, 0);
+    const o = document.createElement('canvas'), z = Math.min(1, 480 / (x1 - x0 + 1)); o.width = Math.max(1, Math.round((x1 - x0 + 1) * z)); o.height = Math.max(1, Math.round((y1 - y0 + 1) * z)); o.getContext('2d').drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, o.width, o.height); res(o.toDataURL('image/png'));
+  }; im.src = src; });
+}
 function drawPad(c) {
   const r = c.getBoundingClientRect(); const dpr = window.devicePixelRatio || 1;
   c.width = r.width * dpr; c.height = r.height * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr);
   g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0f1b2d';
   let drawing = false, dirty = false;
   const img = c.parentElement.querySelector(`img[data-src="${c.dataset.p}"]`);
-  if (img) { const im = new Image(); im.onload = () => { const s = Math.min(r.width / im.width, r.height / im.height); g.drawImage(im, (r.width - im.width * s) / 2, (r.height - im.height * s) / 2, im.width * s, im.height * s); dirty = true; }; im.src = img.src; }
+  const load = src => { const im = new Image(); im.onload = () => { g.clearRect(0, 0, c.width, c.height); const s = Math.min(r.width / im.width, r.height / im.height) * 0.9; g.drawImage(im, (r.width - im.width * s) / 2, (r.height - im.height * s) / 2, im.width * s, im.height * s); dirty = true; }; im.src = src; };
+  if (img) load(img.src);
   const pos = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   c.addEventListener('pointerdown', e => { drawing = true; dirty = true; c.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...pos(e)); });
   c.addEventListener('pointermove', e => { if (!drawing) return; g.lineTo(...pos(e)); g.stroke(); });
   ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, () => drawing = false));
-  return { clear: () => { g.clearRect(0, 0, c.width, c.height); dirty = false; }, data: () => dirty ? c.toDataURL('image/png') : '' };
+  return { load, clear: () => { g.clearRect(0, 0, c.width, c.height); dirty = false; }, data: () => dirty ? c.toDataURL('image/png') : '' };
 }
 
-async function pengguna(box) { const { team } = await import('./coaches.js?v=20261227a'); await team(box); }
+async function pengguna(box) { const { team } = await import('./coaches.js?v=20261227b'); await team(box); }
 
 async function kategori(box) {
   const cats = [...(S.settings.categories || [])];

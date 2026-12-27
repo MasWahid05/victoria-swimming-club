@@ -393,3 +393,15 @@ button.comp:hover{background:var(--line-2)}
 .grid-cards{align-items:start}
 .note .btn .ic{color:inherit}
 @media(min-width:1000px){.flow .tx{flex:none;gap:.15rem}}
+
+/* bagian materi yang bisa dibuka-tutup */
+.bag{border:1px solid var(--line);border-radius:12px;margin:.45rem 0;padding:0 .8rem}
+.bag[open]{padding-bottom:.7rem}
+.bag summary{display:flex;align-items:center;gap:.6rem;min-height:46px;cursor:pointer;list-style:none}
+.bag summary::-webkit-details-marker{display:none}
+.bag summary b{flex:1;font-size:.92rem}
+.bag[open]>summary .chev{transform:rotate(180deg)}
+.kom{display:grid;gap:.35rem;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
+.kom2{display:grid;grid-template-columns:1fr 1.6fr;gap:.35rem;padding-left:1.6rem}
+.kom2 input{font-size:.85rem;min-height:40px}
+@media(max-width:560px){.kom2{grid-template-columns:1fr}}
