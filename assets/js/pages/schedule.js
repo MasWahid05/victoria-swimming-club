@@ -1,10 +1,11 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227m';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227m';
-import { cycleState, tulisSiklus, byOrder, genSessions, mingguan, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227m';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227m';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227m';
-import { tabSiklus, tabsJadwal } from './siklus.js?v=20261227m';
-import { board, syncSoon } from './kelasboard.js?v=20261227m';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227n';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227n';
+import { cycleState, tulisSiklus, byOrder, genSessions, mingguan, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227n';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227n';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227n';
+import { tabSiklus, tabsJadwal } from './siklus.js?v=20261227n';
+import { blank } from './students.js?v=20261227n';
+import { board, syncSoon } from './kelasboard.js?v=20261227n';
 
 export default async function render(root, parts = []) {
   if (!['kelas', 'atur'].includes(parts[0])) return tabSiklus(root, parts);
@@ -135,6 +136,7 @@ export function memberModal(c, students, done) {
   const pool = students.filter(s => (s.status || 'Aktif') === 'Aktif').sort((a, b) => (b.classId === c.id) - (a.classId === c.id) || sortName(a, b));
   const m = modal({
     title: `Siswa — ${c.name}`, body: `<p class="muted small">Centang siswa yang mengikuti kelas ini (kuota ${esc(c.capacity || '-')}).</p>
+    <form id="mb" class="row gap" style="flex-wrap:nowrap;align-items:flex-end;margin-bottom:.7rem"><label class="f" style="flex:1;min-width:0"><span>Siswa baru (cukup nama)</span><input name="n" autocomplete="off" placeholder="Nama siswa"></label><button class="btn soft">${ic('plus')} Tambah</button></form>
     <label class="search" style="position:relative;display:block;margin-bottom:.6rem"><input type="search" id="mq" placeholder="Cari…" aria-label="Cari siswa"></label>
     <div id="ml">${pool.map(s => `<label class="check" data-n="${esc(s.name.toLowerCase())}"><input type="checkbox" value="${s.id}" ${s.classId === c.id ? 'checked' : ''}>${avatar(s.name, 'sm')}<span style="flex:1">${esc(s.name)}<br><small class="muted">${s.classId && s.classId !== c.id ? 'Sekarang di kelas lain' : esc(s.category || '')}</small></span></label>`).join('') || empty('Belum ada siswa aktif')}</div>`,
     foot: `<span class="muted small" id="mc" style="margin-right:auto"></span><button class="btn ghost" data-x>Batal</button><button class="btn pri" id="ms">${ic('check')} Simpan</button>`
@@ -142,14 +144,25 @@ export function memberModal(c, students, done) {
   const cnt = () => { $('#mc', m.el).textContent = $$('#ml input:checked', m.el).length + ' dipilih'; };
   cnt(); $('#ml', m.el).onchange = cnt;
   $('#mq', m.el).oninput = e => { const q = e.target.value.toLowerCase(); $$('#ml [data-n]', m.el).forEach(l => l.style.display = l.dataset.n.includes(q) ? '' : 'none'); };
-  $('#ms', m.el).onclick = e => busy(e.currentTarget, async () => {
-    for (const box of $$('#ml input', m.el)) {
+  // siswa baru cukup nama: masuk daftar dalam keadaan tercentang, dibuat saat Simpan
+  const fb = $('#mb', m.el), tambahNama = () => {
+    const n = fb.n.value.replace(/\s+/g, ' ').trim(); if (!n) return true;
+    const sama = x => x.toLowerCase() === n.toLowerCase();
+    if (pool.some(s => sama(s.name)) || $$('#ml [data-baru]', m.el).some(x => sama(x.dataset.baru))) { toast(`${n.toUpperCase()} sudah ada di daftar, tinggal dicentang`, 'err'); return false; }
+    if (!$('#ml label', m.el)) $('#ml', m.el).innerHTML = '';
+    $('#ml', m.el).insertAdjacentHTML('afterbegin', `<label class="check" data-n="${esc(n.toLowerCase())}"><input type="checkbox" data-baru="${esc(n)}" checked>${avatar(n, 'sm')}<span style="flex:1">${esc(n.toUpperCase())}<br><small class="muted">Siswa baru</small></span></label>`);
+    fb.n.value = ''; cnt(); return true;
+  };
+  fb.onsubmit = e => { e.preventDefault(); if (tambahNama()) fb.n.focus(); };
+  $('#ms', m.el).onclick = e => { if (tambahNama()) busy(e.currentTarget, async () => {
+    for (const x of $$('#ml [data-baru]:checked', m.el)) { await add('students', { ...blank(), name: x.dataset.baru, classId: c.id, category: c.category, levelId: c.levelId || '' }); x.remove(); }
+    for (const box of $$('#ml input:not([data-baru])', m.el)) {
       const s = pool.find(x => x.id === box.value);
       if (box.checked && s.classId !== c.id) await update('students', s.id, { classId: c.id, category: c.category, levelId: s.levelId || c.levelId || '' });
       if (!box.checked && s.classId === c.id) await update('students', s.id, { classId: '' });
     }
     m.close(); toast('Daftar siswa kelas diperbarui'); syncSoon(); done();
-  });
+  }); };
 }
 
 export async function attendanceModal(c, members, done, presetDate) {

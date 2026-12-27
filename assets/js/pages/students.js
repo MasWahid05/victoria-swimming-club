@@ -1,13 +1,13 @@
-import { S, list, get, add, update, set, remove, isStaff, isAdmin, role } from '../data.js?v=20261227m';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, sel, fd, bar, tgl, tglS, ymd, DAYS, rp, waLink, stars } from '../ui.js?v=20261227m';
-import { perBagian, starOf, starPatch, nextLevel, levelOf, progress, isReady, promotionPatch, attTally, byOrder, sortName, ST, tariffOf, cycleNow } from '../logic.js?v=20261227m';
+import { S, list, get, add, update, set, remove, isStaff, isAdmin, role } from '../data.js?v=20261227n';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, sel, fd, bar, tgl, tglS, ymd, DAYS, rp, waLink, stars } from '../ui.js?v=20261227n';
+import { perBagian, starOf, starPatch, nextLevel, levelOf, progress, isReady, promotionPatch, attTally, byOrder, sortName, ST, tariffOf, cycleNow } from '../logic.js?v=20261227n';
 
 export default async function (root, params) {
   const [a, b] = params;
   if (!a || a === 'pendaftar') {
     const regs = isAdmin() ? await list('registrations', [['status', '==', 'menunggu']]).catch(() => []) : [];
     const tabs = isAdmin() ? `<div class="tabs" role="tablist"><a role="tab" href="#/students" class="${!a ? 'on' : ''}">${ic('users')} Siswa</a><a role="tab" href="#/students/pendaftar" class="${a ? 'on' : ''}">${ic('user-plus')} Pendaftar baru${regs.length ? ` <span class="badge warn">${regs.length}</span>` : ''}</a></div>` : '';
-    if (a) { root.innerHTML = pageHead('Siswa', 'Terima pendaftar → otomatis jadi siswa & dapat pesan WA') + tabs + '<div id="pb"></div>'; await (await import('./pending.js?v=20261227m')).default($('#pb', root)); return; }
+    if (a) { root.innerHTML = pageHead('Siswa', 'Terima pendaftar → otomatis jadi siswa & dapat pesan WA') + tabs + '<div id="pb"></div>'; await (await import('./pending.js?v=20261227n')).default($('#pb', root)); return; }
     await listView(root); root.insertAdjacentHTML('afterbegin', ''); const h = $('.page-head', root); if (h && tabs) h.insertAdjacentHTML('afterend', tabs); return;
   }
   if (a === 'new') return formView(root, null);
@@ -17,7 +17,7 @@ export default async function (root, params) {
 
 // ================= DAFTAR =================
 async function listView(root) {
-  const bio = await import('./biodata.js?v=20261227m');
+  const bio = await import('./biodata.js?v=20261227n');
   const got = await bio.applyFilled().catch(() => 0);
   if (got) toast(`${got} biodata baru dari orang tua sudah masuk ke data siswa`);
   const [students, classes, levels] = await Promise.all([list('students'), list('classes'), list('levels')]);
@@ -80,7 +80,7 @@ function bulkAdd(classes, levels) {
     });
   };
 }
-const blank = () => ({ name: '', dob: '', gender: 'Laki-laki', program: 'Reguler', category: (S.settings.categories || ['Regular'])[0], classId: '', levelId: '', status: 'Aktif', resident: false, parentName: '', relation: 'Ibu', parentPhone: '', parentEmail: '', emergencyName: '', emergencyPhone: '', medical: '', consent: false, photoConsent: false, notes: '', joinedAt: ymd(), skills: {}, levelHistory: [], createdAt: new Date().toISOString() });
+export const blank = () => ({ name: '', dob: '', gender: '', program: 'Reguler', category: (S.settings.categories || ['Regular'])[0], classId: '', levelId: '', status: 'Aktif', resident: false, parentName: '', relation: 'Ibu', parentPhone: '', parentEmail: '', emergencyName: '', emergencyPhone: '', medical: '', consent: false, photoConsent: false, notes: '', joinedAt: ymd(), skills: {}, levelHistory: [], createdAt: new Date().toISOString() });
 
 // ================= FORMULIR =================
 async function formView(root, id) {
@@ -91,16 +91,17 @@ async function formView(root, id) {
   const lvls = [...levels].sort(byOrder);
   root.innerHTML = `<a href="#/students${id ? '/' + id : ''}" class="small">${ic('arrow-left')} Kembali</a>` + pageHead(id ? 'Edit Siswa' : 'Tambah Siswa Baru') + `
   <form id="sf" class="stack">
-    <fieldset class="card"><legend>Data wajib</legend><div class="grid2">
+    <fieldset class="card"><legend>Data siswa</legend><div class="grid2">
       <label class="f full"><span>Nama siswa *</span><input name="name" required value="${esc(s.name)}"></label>
-      <label class="f"><span>Nama orang tua / wali *</span><input name="parentName" required value="${esc(s.parentName)}"></label>
-      <label class="f"><span>No. WhatsApp *</span><input name="parentPhone" required inputmode="tel" value="${esc(s.parentPhone)}" placeholder="08xxxxxxxxxx"></label>
+      ${id ? '' : '<p class="muted small full" style="margin:0">Cukup isi nama. Data lainnya boleh dilengkapi kapan saja.</p>'}
+      <label class="f"><span>Nama orang tua / wali</span><input name="parentName" value="${esc(s.parentName)}"></label>
+      <label class="f"><span>No. WhatsApp orang tua</span><input name="parentPhone" inputmode="tel" value="${esc(s.parentPhone)}" placeholder="08xxxxxxxxxx"></label>
       <label class="f full"><span>Kelas</span>${sel('classId', [['', '— Pilih kelas (bisa nanti) —'], ...classes.map(c => [c.id, `${c.name} · ${DAYS[c.day]} ${c.start} · ${c.category}`])], s.classId)}</label>
       <label class="check full"><input type="checkbox" name="resident" ${s.resident ? 'checked' : ''}> Penghuni Apartemen Victoria (tarif penghuni)</label>
     </div></fieldset>
     <details class="card" ${id ? 'open' : ''}><summary style="cursor:pointer;font-weight:700">Data tambahan (opsional)</summary><div class="grid2" style="margin-top:.8rem">
       <label class="f"><span>Tanggal lahir</span><input type="date" name="dob" value="${esc(s.dob)}"></label>
-      <label class="f"><span>Jenis kelamin</span>${sel('gender', ['Laki-laki', 'Perempuan'], s.gender)}</label>
+      <label class="f"><span>Jenis kelamin</span>${sel('gender', [['', '— Belum diisi —'], 'Laki-laki', 'Perempuan'], s.gender)}</label>
       <label class="f"><span>Kategori kelas</span>${sel('category', cats, s.category)}</label>
       <label class="f"><span>Gaya yang dipelajari</span>${sel('levelId', [['', 'Ikuti gaya kelas'], ...lvls.map(l => [l.id, l.name])], s.levelId)}</label>
       <label class="f"><span>Status</span>${sel('status', ['Aktif', 'Cuti', 'Berhenti'], s.status)}</label>
@@ -229,7 +230,7 @@ async function detailView(root, id) {
     const bwa = $('#bwa', root);
     if (bwa) bwa.onclick = async () => {
       const win = window.open('', '_blank');
-      try { const bio = await import('./biodata.js?v=20261227m'); const key = await bio.ensureKey(s); win.location.href = waLink(s.parentPhone, bio.waMessage(s, key)); await update('biodata', key, { sentAt: new Date().toISOString() }); toast('WhatsApp dibuka'); }
+      try { const bio = await import('./biodata.js?v=20261227n'); const key = await bio.ensureKey(s); win.location.href = waLink(s.parentPhone, bio.waMessage(s, key)); await update('biodata', key, { sentAt: new Date().toISOString() }); toast('WhatsApp dibuka'); }
       catch (e) { win && win.close(); toast(e.message, 'err'); }
     };
     const del = $('#del', root);
