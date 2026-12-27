@@ -1,7 +1,7 @@
 // PESERTA SIKLUS — siapa yang ikut, libur (hanya siklus ini), atau tidak lanjut (mulai siklus ini dan seterusnya)
-import { sekaligus } from '../data.js?v=20261227p';
-import { $, $$, esc, ic, toast, modal, busy, empty, avatar } from '../ui.js?v=20261227p';
-import { posisiSiklus, sortName, tulisSiklus } from '../logic.js?v=20261227p';
+import { sekaligus } from '../data.js?v=20261227q';
+import { $, $$, esc, ic, toast, modal, busy, empty, avatar } from '../ui.js?v=20261227q';
+import { posisiSiklus, sortName, tulisSiklus } from '../logic.js?v=20261227q';
 
 const PILIH = [['ikut', 'Ikut'], ['libur', 'Libur siklus ini'], ['keluar', 'Tidak lanjut']];
 const kelasnya = (c, students) => students.filter(s => s.classId === c.id).sort(sortName);

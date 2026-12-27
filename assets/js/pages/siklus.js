@@ -1,16 +1,16 @@
 // JADWAL → TAB SIKLUS: pilih satu siklus, lalu masukkan sendiri kelas yang ikut beserta tanggal pertemuannya.
 // Disimpan di classes.siklus = { '3': ['2026-11-29', …] }.
-import { list, sekaligus, isAdmin } from '../data.js?v=20261227p';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261227p';
-import { pesertaSiklus, posisiSiklus, cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227p';
-import { tambahPertemuan, cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261227p';
-import { aturPeserta, barisPeserta, bacaPeserta, tulisPeserta } from './peserta.js?v=20261227p';
-import { syncSoon } from './kelasboard.js?v=20261227p';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227p';
-import { classForm, memberModal } from './schedule.js?v=20261227p';
-import sesi from './sesi.js?v=20261227p';
-import evaluasi from './evaluasi.js?v=20261227p';
-import { unduhDokumen } from './dokumen.js?v=20261227p';
+import { list, sekaligus, isAdmin } from '../data.js?v=20261227q';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261227q';
+import { pesertaSiklus, posisiSiklus, cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227q';
+import { tambahPertemuan, cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261227q';
+import { aturPeserta, barisPeserta, bacaPeserta, tulisPeserta } from './peserta.js?v=20261227q';
+import { syncSoon } from './kelasboard.js?v=20261227q';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227q';
+import { classForm, memberModal } from './schedule.js?v=20261227q';
+import sesi from './sesi.js?v=20261227q';
+import evaluasi from './evaluasi.js?v=20261227q';
+import { unduhDokumen } from './dokumen.js?v=20261227q';
 
 export const tabsJadwal = on => `<div class="tabs" role="tablist">${[['siklus', 'Tabel Siklus', 'refresh-cw'], ['kelas', 'Detail Kelas', 'calendar-days']].map(([k, l, i]) => `<a role="tab" href="#/schedule/${k}" class="${on === k ? 'on' : ''}" aria-selected="${on === k}">${ic(i)} ${l}</a>`).join('')}</div>`;
 
@@ -35,7 +35,7 @@ export async function tabSiklus(root, [, k0, cid0, isi0]) {
       <div class="sik-nm"><b>${esc(c.name)}</b><small>${DAYS[c.day]} ${esc(c.start)}</small> <button type="button" class="lnk2" data-ps1 aria-label="Atur siswa ${esc(c.name)} siklus ${k}">${n} siswa${off ? ` · ${off} libur` : ''}</button></div>
       <div class="cyc pilih">${y.slots.map(t => `<button type="button" data-b="${t.date}" class="${t.r ? 'on' : t === nx ? 'nx' : ''} ${on && kini.isi === t.date ? 'ini' : ''}" aria-label="${esc(c.name)} pertemuan ${t.n}, ${tglP(t.date)}, ${t.r ? 'sudah diisi' : 'belum diisi'}"><small>${t.r ? '✓' : t.n}</small>${tglP(t.date)}${gantiInfo(c, t.date) ? '<small>pengganti</small>' : ''}</button>`).join('')}<button type="button" class="tbp" data-tp aria-label="Tambah pertemuan ${esc(c.name)}" title="Tambah pertemuan">${ic('plus')}</button></div>
       <div class="sik-ev"><button type="button" class="btn sm ${y.siap ? 'soft' : y.done ? 'pri' : 'ghost'}" data-b="evaluasi" ${y.done ? '' : 'disabled title="Terbuka setelah semua absen terisi"'}>${ic(y.done ? 'star' : 'lock')} Evaluasi${y.siap ? ' ✓' : ''}</button></div>
-      <div class="sik-dok">${y.siap ? `<button type="button" class="btn ghost sm" data-d="laporan" title="Unduh Laporan Management (PDF)">${ic('file-down')} Laporan</button><button type="button" class="btn ghost sm" data-d="raport" title="Unduh raport semua siswa (PDF)">${ic('file-down')} Raport</button><a class="btn ghost sm" href="#/dokumen/honor" title="Buka invoice honor">${ic('receipt')} Invoice</a>` : `<span class="muted small">Dokumen terbuka setelah evaluasi</span>`}</div>
+      <div class="sik-dok">${y.siap ? `<button type="button" class="btn ghost sm" data-d="laporan" title="Unduh Laporan Management (PDF)">${ic('file-down')} Laporan</button><button type="button" class="btn ghost sm" data-d="raport" title="Unduh raport semua siswa (PDF)">${ic('file-down')} Raport</button><a class="btn ghost sm" href="#/invoice/${k}" title="Buka invoice honor siklus ${k}">${ic('receipt')} Invoice</a>` : `<span class="muted small">Dokumen terbuka setelah evaluasi</span>`}</div>
       <button type="button" class="icon-btn sik-mn" data-menu aria-label="Kelola ${esc(c.name)}">${ic('ellipsis-vertical')}</button></div>`;
   };
 

@@ -446,3 +446,8 @@ button.comp:hover{background:var(--line-2)}
 @media(max-width:600px){.sik .cyc.pilih button:not(.tbp){flex-basis:54px}}
 .ps-row{display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-top:1px solid var(--line-2)}.ps-row:first-child{border-top:0}.ps-row .nm{flex:1;min-width:0;font-weight:600;line-height:1.25}.ps-row select{width:auto;max-width:150px;min-height:44px}
 .sik-nm .lnk2{padding:.2rem 0;font-size:.82rem}
+.inv-k summary{cursor:pointer;display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .6rem;min-height:32px;list-style:none}.inv-k summary::-webkit-details-marker{display:none}.inv-k summary::before{content:'▸';color:var(--mut)}.inv-k[open] summary::before{content:'▾'}.inv-k summary .badge{margin-left:auto}
+.inv-r{display:flex;align-items:flex-start;gap:.7rem;padding:.75rem 0;border-top:1px solid var(--line-2);cursor:pointer}.inv-r:first-of-type{margin-top:.7rem}.inv-r input{width:22px;height:22px;flex:none;margin-top:1px}.inv-r .grow{flex:1;min-width:0}.inv-r .nw{white-space:nowrap}
+.inv-k summary input{width:24px;height:24px;flex:none;margin:0}
+.inv-t{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.7rem;border-top:2px solid var(--line);padding-top:.8rem;margin-top:.3rem}.inv-t div b{display:block;font-size:1.35rem}
+@media(max-width:600px){.inv-t .btn{width:100%}}

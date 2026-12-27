@@ -1,7 +1,7 @@
-import { S, list } from '../data.js?v=20261227p';
-import { $, $$, esc, ic, paint, busy, pageHead, empty, avatar, tglS, ymd } from '../ui.js?v=20261227p';
-import { attTally, sortName, ST } from '../logic.js?v=20261227p';
-import { toExcel } from '../export.js?v=20261227p';
+import { S, list } from '../data.js?v=20261227q';
+import { $, $$, esc, ic, paint, busy, pageHead, empty, avatar, tglS, ymd } from '../ui.js?v=20261227q';
+import { attTally, sortName, ST } from '../logic.js?v=20261227q';
+import { toExcel } from '../export.js?v=20261227q';
 
 export default async function (root) {
   const [students, classes, att] = await Promise.all([list('students'), list('classes'), list('attendance')]);

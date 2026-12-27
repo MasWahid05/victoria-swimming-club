@@ -1,7 +1,7 @@
 // UBAH & HAPUS — membetulkan pertemuan/siklus yang sudah tersimpan. Setiap aksi ditulis sekaligus (atomik), jadi tidak pernah tersimpan setengah.
-import { get, list, sekaligus } from '../data.js?v=20261227p';
-import { $, ic, toast, modal, confirmDlg, busy, tgl, tglP, ymd } from '../ui.js?v=20261227p';
-import { tulisSiklus, mingguan } from '../logic.js?v=20261227p';
+import { get, list, sekaligus } from '../data.js?v=20261227q';
+import { $, ic, toast, modal, confirmDlg, busy, tgl, tglP, ymd } from '../ui.js?v=20261227q';
+import { tulisSiklus, mingguan } from '../logic.js?v=20261227q';
 
 const idAbsen = (c, d) => `${c.id}_${d}`;
 const tanpa = (o, ks) => { const x = { ...(o || {}) }; ks.forEach(k => delete x[k]); return x; };

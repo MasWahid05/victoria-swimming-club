@@ -1,7 +1,7 @@
-import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227p';
-import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227p';
-import { isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227p';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227p';
+import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227q';
+import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227q';
+import { isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227q';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227q';
 
 // Beranda staf = satu alur: pendaftar → jadwal → absen tiap pertemuan → evaluasi siklus → dokumen siklus → invoice
 export default async function (root) {
@@ -34,7 +34,7 @@ export default async function (root) {
     ['Absen & foto tiap pertemuan', isi.length, `${isi.length} kelas menunggu absen`, cls.length ? 'Semua absen sudah diisi' : 'Belum ada kelas', isi.length === 1 ? `#/sesi/${isi[0].c.id}/${isi[0].st.next.date}` : ''],
     ['Evaluasi siklus', eva.length, `${eva.length} siklus menunggu materi & bintang`, 'Terbuka setelah semua absen terisi', eva.length ? `#/evaluasi/${eva[0].c.id}/${eva[0].cy.k}` : ''],
     ['Laporan management & raport', lap.length, `${lap.length} siklus lengkap, siap diunduh`, 'Terbuka setelah evaluasi siklus', lap.length ? dok('siklus', lap[0]) : '#/dokumen/siklus'],
-    ['Buat invoice', inv.length, `${inv.length} siklus belum diinvoice`, 'Terbuka setelah evaluasi siklus', '#/dokumen/honor']
+    ['Buat invoice', inv.length, `${inv.length} siklus belum diinvoice`, 'Terbuka setelah evaluasi siklus', '#/invoice']
   ];
   const kelas = x => {
     const { c, st, cy } = x; const selesai = x.lap || x.inv;
@@ -46,7 +46,7 @@ export default async function (root) {
         <a href="#/evaluasi/${c.id}/${cy.k}" class="ok">${ic('circle-check')}<span>Evaluasi materi & bintang</span>${ic('chevron-right')}</a>
         <a href="${dok('siklus', x)}" class="${x.lap ? '' : 'ok'}">${ic(x.lap ? 'file-down' : 'circle-check')}<span>Laporan management</span>${ic('chevron-right')}</a>
         <a href="${dok('raport', x)}" class="ok">${ic('circle-check')}<span>Raport siswa <small>terbit otomatis</small></span>${ic('chevron-right')}</a>
-        <a href="#/dokumen/honor" class="${x.inv ? '' : 'ok'}">${ic(x.inv ? 'receipt' : 'circle-check')}<span>Invoice</span>${ic('chevron-right')}</a>
+        <a href="#/invoice" class="${x.inv ? '' : 'ok'}">${ic(x.inv ? 'receipt' : 'circle-check')}<span>Invoice</span>${ic('chevron-right')}</a>
         <button type="button" class="lnk" data-beres="${c.id}" data-k="${cy.k}">Tandai siklus ini sudah beres</button></div>` : ''}
       <div class="row-between small"><b>${st.k ? `Siklus ${st.k} <span class="muted" style="font-weight:500">· ${st.filled}/${st.per} pertemuan</span>` : 'Belum masuk siklus'}</b>${st.next ? `<button type="button" class="lnk2" data-ganti="${c.id}">${ic('repeat')} Ganti hari</button>` : ''}</div>${dots}
       ${!x.n ? `<a class="btn ghost block" href="#/schedule/atur">${ic('user-plus')} Masukkan siswa dulu</a>` : !st.next ? `<a class="btn ${x.cy ? 'ghost' : 'pri'} block" href="#/schedule/siklus/${st.baru}/${c.id}">${ic('calendar-plus')} Masukkan ke siklus ${st.baru}</a>` : x.due ? `<a class="btn pri block" href="#/sesi/${c.id}/${st.next.date}">${ic('clipboard-check')} Isi absen & foto pertemuan ${st.next.n} · ${tglP(st.next.date)}</a>` : `<a class="btn ghost block" href="#/sesi/${c.id}/${x.doneToday ? today : st.next.date}">${x.doneToday ? `${ic('pencil')} Lihat absen hari ini` : `${ic('calendar-clock')} Pertemuan ${st.next.n}: ${tgl(st.next.date).replace(/ \d{4}$/, '')}`}</a>`}</article>`;
