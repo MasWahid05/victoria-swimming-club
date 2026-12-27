@@ -1,6 +1,6 @@
-import { S, list, remove, role } from '../data.js?v=20261227c';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, tgl, tglS, copyText, confirmDlg, modal, waLink } from '../ui.js?v=20261227c';
-import { reportText, reportPdfSave } from './sesi.js?v=20261227c';
+import { S, list, remove, role } from '../data.js?v=20261227d';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, tgl, tglS, copyText, confirmDlg, modal, waLink } from '../ui.js?v=20261227d';
+import { reportText, reportPdfSave } from './sesi.js?v=20261227d';
 
 // Riwayat laporan latihan (dibuat dari tombol "Isi laporan pertemuan")
 export default async function render(root) {

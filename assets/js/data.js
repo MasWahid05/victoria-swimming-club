@@ -1,7 +1,7 @@
 // Lapisan data: Firebase (online) atau penyimpanan lokal (Mode Demo)
-import { firebaseConfig } from './config.js?v=20261227c';
-import { uid, ymd } from './ui.js?v=20261227c';
-import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261227c';
+import { firebaseConfig } from './config.js?v=20261227d';
+import { uid, ymd } from './ui.js?v=20261227d';
+import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261227d';
 
 export const DEMO = !firebaseConfig.apiKey || /GANTI/.test(firebaseConfig.apiKey);
 const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -40,6 +40,20 @@ function match(d, [f, op, v]) {
   if (op === '>=') return x >= v; if (op === '<=') return x <= v; return true;
 }
 
+// ---------- nama siswa selalu HURUF BESAR (dibaca maupun disimpan) supaya rapi di semua dokumen ----------
+const B = x => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().toLocaleUpperCase('id-ID') : x;
+const hadir = a => Array.isArray(a) ? a.map(n => typeof n === 'string' ? n.replace(/^(.*?)(\s*\(izin\))?$/i, (m, x, y) => B(x) + (y ? ' (izin)' : '')) : n) : a;
+function besar(col, d) {
+  if (!d) return d; const o = { ...d };
+  if (col === 'students' && o.name) o.name = B(o.name);
+  if (o.studentName) o.studentName = B(o.studentName);
+  if (col === 'reports') {
+    if (o.present) o.present = hadir(o.present); if (o.absent) o.absent = hadir(o.absent); if (o.trial) o.trial = B(o.trial);
+    if (Array.isArray(o.achievements)) o.achievements = o.achievements.map(t => String(t).replace(/^(.+?)( — )/, (m, x, y) => B(x) + y));
+  }
+  return o;
+}
+
 // ---------- API data ----------
 export async function list(col, where = []) {
   const key = col + '|' + JSON.stringify(where);
@@ -53,25 +67,29 @@ export async function list(col, where = []) {
     const q = query(collection(F.db, col), ...where.map(w => W(...w)));
     out = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
   }
+  out = out.map(d => besar(col, d));
   cache[key] = out;
   return out;
 }
 export async function get(col, id) {
-  if (DEMO) { const d = (ldb()[col] || {})[id]; return d ? { id, ...clean(d) } : null; }
+  if (DEMO) { const d = (ldb()[col] || {})[id]; return d ? besar(col, { id, ...clean(d) }) : null; }
   const s = await F.fs.getDoc(F.fs.doc(F.db, col, id));
-  return s.exists() ? { id: s.id, ...s.data() } : null;
+  return s.exists() ? besar(col, { id: s.id, ...s.data() }) : null;
 }
 export async function add(col, data) {
+  data = besar(col, data);
   invalidate(col);
   if (DEMO) { const id = uid(); (ldb()[col] ??= {})[id] = clean(data); lsave(); return id; }
   return (await F.fs.addDoc(F.fs.collection(F.db, col), clean(data))).id;
 }
 export async function set(col, id, data) {
+  data = besar(col, data);
   invalidate(col);
   if (DEMO) { (ldb()[col] ??= {})[id] = clean(data); lsave(); return; }
   await F.fs.setDoc(F.fs.doc(F.db, col, id), clean(data));
 }
 export async function update(col, id, patch) {
+  patch = besar(col, patch);
   invalidate(col);
   if (DEMO) { const t = ldb()[col] ??= {}; t[id] = { ...(t[id] || {}), ...clean(patch) }; lsave(); return; }
   await F.fs.updateDoc(F.fs.doc(F.db, col, id), clean(patch));

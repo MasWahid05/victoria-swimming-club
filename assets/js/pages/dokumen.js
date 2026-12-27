@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari laporan pertemuan (materi, absen, foto), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227c';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227c';
-import { cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227c';
-import { newPdf, imgFmt } from '../export.js?v=20261227c';
-import { terbilang } from './finance.js?v=20261227c';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227d';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227d';
+import { cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227d';
+import { newPdf, imgFmt } from '../export.js?v=20261227d';
+import { terbilang } from './finance.js?v=20261227d';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
@@ -178,9 +178,10 @@ export function raportData(s, c, cy, ctx) {
   const pics = st.filter(x => x.v === 'H').flatMap(x => x.r.photos || []).slice(0, 2);
   return { latih, starSum, starMax, doneStyles, st, nH, lv, lvComp, lvDone, newSkills, mats, pics, pct: cy.reps.length ? Math.round(nH / cy.reps.length * 100) : 0 };
 }
+const sapa = s => { const n = s.name.split(' ')[0]; return n.length > 1 ? n[0] + n.slice(1).toLowerCase() : n; };
 const autoNote = (s, d) => d.pct >= 75
-  ? `${s.name.split(' ')[0]} menunjukkan perkembangan yang baik selama siklus ini. Mohon tetap semangat dan rutin berlatih pada siklus berikutnya.`
-  : `${s.name.split(' ')[0]} sudah berusaha dengan baik pada siklus ini. Mohon lebih rutin hadir pada siklus berikutnya agar kemampuannya berkembang lebih cepat.`;
+  ? `${sapa(s)} menunjukkan perkembangan yang baik selama siklus ini. Mohon tetap semangat dan rutin berlatih pada siklus berikutnya.`
+  : `${sapa(s)} sudah berusaha dengan baik pada siklus ini. Mohon lebih rutin hadir pada siklus berikutnya agar kemampuannya berkembang lebih cepat.`;
 // kalimat perpanjangan siklus (tarif sesuai kategori & status penghuni)
 export const perpanjangan = (s, cy) => { const t = tariffOf(s, S.settings); return ['Siklus latihan ' + s.name + ` telah selesai (${cy.reps.length}/${cy.per} pertemuan). Untuk melanjutkan program latihan pada siklus berikutnya, mohon lakukan pembayaran perpanjangan${t ? ' sebesar ' : ''}`, t ? rp(t) : '', ' ke admin Management.']; };
 export const periode = cy => { const a = bulan(cy.from.slice(0, 7)), b = bulan(cy.until.slice(0, 7)); return a === b ? a : `${a.slice(-4) === b.slice(-4) ? a.slice(0, -5) : a} – ${b}`; };
@@ -246,7 +247,7 @@ export async function pdfRaport(studs, c, cy, ctx, noteOf) {
     // notifikasi perpanjangan
     const [a, uang, z] = perpanjangan(s, cy); doc.setFont('times', 'normal'); doc.setFontSize(10.5);
     const kata = (a + uang + z).split(' '), baris = [[]]; let lebar = 0; const spasi = doc.getTextWidth(' '); const emas = [180, 83, 9];
-    kata.forEach((t, i) => { const on = uang && i >= a.trim().split(' ').length && i < a.trim().split(' ').length + uang.split(/\s/).length; const l = doc.getTextWidth(t); if (lebar + l > IW - 10) { baris.push([]); lebar = 0; } baris[baris.length - 1].push([t, on, lebar]); lebar += l + spasi + (on ? 0.6 : 0); });
+    kata.forEach((t, i) => { const on = uang && i >= a.trim().split(' ').length && i < a.trim().split(' ').length + uang.split(/\s/).length; doc.setFont('times', on ? 'bold' : 'normal'); const l = [...t].reduce((w, h) => w + doc.getTextWidth(h), 0); if (lebar + l > IW - 10) { baris.push([]); lebar = 0; } baris[baris.length - 1].push([t, on, lebar]); lebar += l + spasi; });
     const ph = baris.length * 5 + 11; doc.setFillColor(254, 243, 199); doc.rect(M, y, IW, ph, 'F');
     doc.setFont('times', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...emas); doc.text('NOTIFIKASI PERPANJANGAN SIKLUS', M + 4, y + 6.5); doc.setFontSize(10.5);
     baris.forEach((b, i) => b.forEach(([t, on, x]) => { doc.setFont('times', on ? 'bold' : 'normal'); doc.setTextColor(...(on ? emas : TEKS)); doc.text(t, M + 4 + x, y + 12.5 + i * 5); })); y += ph + 5;

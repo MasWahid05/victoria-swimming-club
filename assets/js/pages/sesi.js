@@ -1,9 +1,9 @@
 // MULAI SESI — satu layar untuk satu latihan: absen → materi → penilaian → foto → laporan WA
-import { S, list, get, add, set, update } from '../data.js?v=20261227c';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, DAYS, compressImage, copyText, confirmDlg, modal, waLink, stars, tglP } from '../ui.js?v=20261227c';
-import { cycleState, perBagian, byOrder, sortName, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261227c';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227c';
-import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227c';
+import { S, list, get, add, set, update } from '../data.js?v=20261227d';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, DAYS, compressImage, copyText, confirmDlg, modal, waLink, stars, tglP } from '../ui.js?v=20261227d';
+import { cycleState, perBagian, byOrder, sortName, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261227d';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227d';
+import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227d';
 
 export const reportText = r => {
   const L = [`*LAPORAN LATIHAN — ${String(S.settings.name || '').toUpperCase()}*`, `${r.className} · ${r.label || tgl(r.date)}`, '', `*Kehadiran (${(r.present || []).length} siswa)*`];
