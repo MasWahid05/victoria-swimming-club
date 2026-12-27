@@ -1,11 +1,11 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227s';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227s';
-import { cycleState, tulisSiklus, byOrder, genSessions, mingguan, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227s';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227s';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227s';
-import { tabSiklus, tabsJadwal } from './siklus.js?v=20261227s';
-import { blank } from './students.js?v=20261227s';
-import { board, syncSoon } from './kelasboard.js?v=20261227s';
+import { S, list, get, add, set, update, remove, sekaligus, isAdmin } from '../data.js?v=20261227t';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227t';
+import { cycleState, tulisSiklus, byOrder, genSessions, mingguan, timeSort, sortName, ST } from '../logic.js?v=20261227t';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227t';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227t';
+import { tabSiklus, tabsJadwal } from './siklus.js?v=20261227t';
+import { blank } from './students.js?v=20261227t';
+import { board, syncSoon } from './kelasboard.js?v=20261227t';
 
 export default async function render(root, parts = []) {
   if (!['kelas', 'atur'].includes(parts[0])) return tabSiklus(root, parts);
@@ -108,7 +108,9 @@ export function classForm(c, levels, done, all = [], siklusAwal = 1) {
   const bacaTgl = () => mingguan(f.startDate.value, +f.totalSessions.value || 4);
   const lihat = () => { if (!c) $('#pv', m.el).innerHTML = bacaTgl().map((d, i) => `<span><small>${i + 1}</small>${tglP(d)}</span>`).join(''); };
   let autoName = !c;
-  const nameIt = () => { if (!autoName) return; const st = f.start.value; const same = others.filter(x => +x.day === +f.day.value).map(x => x.start); f.name.value = `${f.category.value} ${DAYS[+f.day.value]} ${namaSesi([...same, st])[st] || 'Sesi'}`; };
+  // nama seragam: "Regular N1", "Private N2", "Khusus N1" — nomor berikutnya dalam kategori yang sama
+  const rapi = n => String(n || '').trim().replace(/\s+/g, ' ');
+  const nameIt = () => { if (!autoName) return; const k = f.category.value, ada = others.filter(x => x.category === k).map(x => +(/N\s*(\d+)\s*$/i.exec(x.name || '') || [])[1] || 0); f.name.value = `${k} N${Math.max(0, ...ada) + 1}`; };
   const markSes = () => $$('#ses button', m.el).forEach(b => b.classList.toggle('on', b.dataset.s === `${f.start.value}|${f.end.value}`));
   $('#ses', m.el).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; [f.start.value, f.end.value] = b.dataset.s.split('|'); markSes(); nameIt(); };
   f.name.oninput = () => { autoName = false; };
@@ -125,8 +127,10 @@ export function classForm(c, levels, done, all = [], siklusAwal = 1) {
   $('#cs', m.el).onclick = e => {
     if (!f.reportValidity()) return;
     const d = fd(f), siklus = c ? {} : tulisSiklus({ [+d.startCycle || 1]: bacaTgl() });
+    d.name = rapi(d.name);
+    if (others.some(x => rapi(x.name).toLowerCase() === d.name.toLowerCase())) return toast(`Nama ${d.name} sudah dipakai kelas lain`, 'err');
     const data = { ...d, day: +d.day, capacity: +d.capacity || 0, totalSessions: +d.totalSessions || 4, ...siklus };
-    busy(e.currentTarget, async () => { if (c) await update('classes', c.id, data); else await add('classes', data); m.close(); toast('Kelas disimpan'); syncSoon(); done(); });
+    busy(e.currentTarget, async () => { if (c) { const lap = d.name === c.name ? [] : (await list('reports', [['classId', '==', c.id]])).map(x => ['update', 'reports', x.id, { className: d.name }]); await sekaligus([['update', 'classes', c.id, data], ...lap]); } else await add('classes', data); m.close(); toast('Kelas disimpan'); syncSoon(); done(); });
   };
   const cd = $('#cd', m.el);
   if (cd) cd.onclick = async () => { if (await confirmDlg(`Hapus kelas ${c.name}? Siswa tetap ada, hanya keluar dari kelas ini.`)) busy(cd, async () => { await remove('classes', c.id); for (const s of await list('students', [['classId', '==', c.id]]).catch(() => [])) await update('students', s.id, { classId: '' }).catch(() => { }); m.close(); toast('Kelas dihapus'); syncSoon(); done(); }); };
