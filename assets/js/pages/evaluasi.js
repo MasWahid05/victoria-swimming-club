@@ -1,18 +1,20 @@
 // EVALUASI SIKLUS — diisi sekali setelah absen semua pertemuan lengkap: materi → bintang.
 // Hasilnya mengisi Laporan Management, Raport, dan paspor siswa.
-import { S, list, get, update } from '../data.js?v=20261227l';
-import { $, $$, esc, ic, paint, toast, busy, empty, confirmDlg, modal, stars, tglP } from '../ui.js?v=20261227l';
-import { cyclesOf, evalOf, perBagian, byOrder, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261227l';
-import { cycleStudents, statusOf } from './dokumen.js?v=20261227l';
+import { S, list, get, update } from '../data.js?v=20261227m';
+import { $, $$, esc, ic, paint, toast, busy, empty, confirmDlg, stars, tglP } from '../ui.js?v=20261227m';
+import { cyclesOf, evalOf, perBagian, byOrder, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261227m';
+import { cycleStudents, statusOf, unduhDokumen } from './dokumen.js?v=20261227m';
 
-export default async function render(root, [classId, k0]) {
+// opt dari tabel siklus (lihat sesi.js); alamat lama #/evaluasi/… dialihkan ke tabel
+export default async function render(root, [classId, k0], opt = {}) {
   const c = await get('classes', classId);
   if (!c) { root.innerHTML = empty('Kelas tidak ditemukan', 'calendar-x'); return; }
   const [students, levels, att, reps] = await Promise.all([list('students'), list('levels'), list('attendance', [['classId', '==', classId]]), list('reports', [['classId', '==', classId]])]);
   const cys = cyclesOf(c, reps), cy = cys.find(x => x.k === +k0) || cys.find(x => x.done && !x.siap) || cys[cys.length - 1];
-  const back = `<a href="#/dashboard" class="small">${ic('arrow-left')} Beranda</a>`;
+  if (!opt.pindah) { history.replaceState(null, '', cy && cy.done ? `#/schedule/siklus/${cy.k}/${classId}/evaluasi` : `#/sesi/${classId}`); return dispatchEvent(new HashChangeEvent('hashchange')); }
+  let ubah = false; opt.kotor = () => ubah;
   if (!cy || !cy.done) {
-    root.innerHTML = `${back}<div class="card" style="margin-top:.6rem">${empty(`Evaluasi ${c.name} terbuka setelah absen semua pertemuan terisi${cy ? ` (baru ${cy.reps.length} dari ${cy.per})` : ''}.`, 'lock')}<a class="btn pri block" href="#/sesi/${c.id}">${ic('clipboard-check')} Isi absen</a></div>`;
+    root.innerHTML = `<div class="card">${empty(`Evaluasi ${c.name} terbuka setelah absen semua pertemuan terisi${cy ? ` (baru ${cy.reps.length} dari ${cy.per})` : ''}.`, 'lock')}</div>`;
     paint(); return;
   }
   const key = `${c.id}_${cy.k}`, lama = s => (s.evals || {})[key] || {};
@@ -31,12 +33,13 @@ export default async function render(root, [classId, k0]) {
 
   const draw = () => {
     const pilih = comps.filter(k => mats.has(k.name));
-    root.innerHTML = `${back}
-    <div class="page-head" style="margin-top:.4rem"><div><h1>Evaluasi Siklus ${cy.k}</h1><p class="muted"><b>${esc(c.name)}</b> · ${tglP(cy.from)} – ${tglP(cy.until)}</p></div>${cy.ev ? `<span class="badge ok">${ic('check')} Sudah tersimpan — Anda sedang mengedit</span>` : ''}</div>
+    root.innerHTML = `<div class="sik-kepala"><div><h2>Evaluasi siklus ${cy.k} · ${tglP(cy.from)} – ${tglP(cy.until)}</h2>${cy.ev ? `<span class="badge ok">${ic('check')} Sudah tersimpan, bisa diedit</span>` : ''}</div><button type="button" class="icon-btn" id="tt" aria-label="Tutup">${ic('x')}</button></div>
+    ${opt.info && !ubah ? `<div class="note ok" style="margin-bottom:.8rem">${ic('circle-check')}<div style="flex:1"><b>Evaluasi siklus ${cy.k} tersimpan.</b> Raport sudah bisa dilihat orang tua.${opt.info.siap.length ? ` <b>${opt.info.siap.map(esc).join(', ')}</b> sudah bintang 5 di semua tahap; buka paspor siswa untuk membuka gaya berikutnya.` : ''}
+      <div class="row gap" style="margin-top:.6rem"><button type="button" class="btn pri sm" data-un="laporan">${ic('file-down')} Laporan management</button><button type="button" class="btn ghost sm" data-un="raport">${ic('file-down')} Raport semua siswa</button><a class="btn ghost sm" href="#/dokumen/raport/${c.id}/${cy.k}">${ic('send')} Kirim raport ke orang tua</a></div></div></div>` : ''}
 
     <section class="card sec"><h2>Absen ${cy.per} pertemuan ${ic('circle-check')}</h2>
       ${semua.map(s => `<div class="row-between small" style="padding:.3rem 0"><span>${esc(s.name)}</span><b>${hadir(s)}/${cy.reps.length} hadir</b></div>`).join('')}
-      <div class="row gap" style="margin-top:.5rem">${cy.reps.map((r, i) => `<a class="btn ghost sm" href="#/sesi/${c.id}/${r.date}">${ic('pencil')} Pertemuan ${i + 1}${(r.photos || []).length ? '' : ' (tanpa foto)'}</a>`).join('')}</div></section>
+      <div class="row gap" style="margin-top:.5rem">${cy.reps.map((r, i) => `<button type="button" class="btn ghost sm" data-ke="${r.date}">${ic('pencil')} Pertemuan ${i + 1}${(r.photos || []).length ? '' : ' (tanpa foto)'}</button>`).join('')}</div></section>
 
     <section class="card sec"><h2><span class="num">1</span> Materi yang diajarkan siklus ini</h2>
       ${comps.length ? `<p class="muted small">Buka bagiannya, lalu ketuk semua gerakan yang dilatih selama ${cy.per} pertemuan.</p>${styles.map(l => `${styles.length > 1 ? `<p class="sec-title" style="margin:.8rem 0 .4rem">${esc(l.name)}</p>` : ''}${perBagian(l.competencies).map(([g, ks]) => { const chips = `<div class="chipset">${ks.map(k => `<button type="button" class="${mats.has(k.name) ? 'on' : ''}" data-m="${esc(k.name)}" title="${esc(k.ket || '')}">${mats.has(k.name) ? '✓ ' : ''}${esc(k.name)}</button>`).join('')}</div>`; const n = ks.filter(k => mats.has(k.name)).length, id = l.id + '|' + g; return g ? `<details class="bag" data-bag="${esc(id)}" ${buka.has(id) ? 'open' : ''}><summary><b>${esc(g)}</b>${n ? `<span class="badge pri">${n} dipilih</span>` : `<span class="muted small">${ks.length} tahap</span>`}${ic('chevron-down', 'chev')}</summary>${chips}</details>` : chips; }).join('')}`).join('')}`
@@ -54,10 +57,12 @@ export default async function render(root, [classId, k0]) {
   };
   const ulang = () => { const y = window.scrollY; draw(); window.scrollTo(0, y); };
   const bind = () => {
+    $('#tt', root).onclick = opt.tutup; $$('[data-ke]', root).forEach(b => b.onclick = () => opt.pindah(b.dataset.ke));
+    $$('[data-un]', root).forEach(b => b.onclick = () => busy(b, () => unduhDokumen(b.dataset.un, c.id, cy.k)));
     $$('details[data-bag]', root).forEach(x => x.ontoggle = () => x.open ? buka.add(x.dataset.bag) : buka.delete(x.dataset.bag));
-    $$('[data-m]', root).forEach(b => b.onclick = () => { const m = b.dataset.m; mats.has(m) ? mats.delete(m) : mats.add(m); ulang(); });
-    $$('[data-p]', root).forEach(b => b.onclick = () => { const s = studs.find(x => x.id === b.dataset.p), k = b.dataset.k, n = +b.dataset.n; (nilai[s.id] ??= {})[k] = n === cur(s, k) ? n - 1 : n; ulang(); });
-    $('#extra', root).oninput = e => extra = e.target.value;
+    $$('[data-m]', root).forEach(b => b.onclick = () => { const m = b.dataset.m; mats.has(m) ? mats.delete(m) : mats.add(m); ubah = true; ulang(); });
+    $$('[data-p]', root).forEach(b => b.onclick = () => { const s = studs.find(x => x.id === b.dataset.p), k = b.dataset.k, n = +b.dataset.n; (nilai[s.id] ??= {})[k] = n === cur(s, k) ? n - 1 : n; ubah = true; ulang(); });
+    $('#extra', root).oninput = e => { extra = e.target.value; ubah = true; };
     $('#sv', root).onclick = e => save(e.currentTarget);
   };
 
@@ -78,17 +83,9 @@ export default async function render(root, [classId, k0]) {
       // terakhir: tanda evaluasi di kelas → dokumen & raport terbuka
       const evals = { ...(c.evals || {}), ['s' + cy.k]: { ...(evalOf(c, cy.k) || {}), materials: [...pilih.map(k => k.name), ...lain], at: new Date().toISOString(), by: S.profile.name } };
       await update('classes', c.id, { evals }); c.evals = evals;
-      selesai(studs.filter(s => { const l = lvOf(s); return l && isReady({ ...s, levelId: l.id }, levels); }));
+      toast(`Evaluasi siklus ${cy.k} tersimpan`); ubah = false; await opt.tersimpan('evaluasi', { siap: studs.filter(s => { const l = lvOf(s); return l && isReady({ ...s, levelId: l.id }, levels); }).map(s => s.name) });
     });
   }
 
-  function selesai(ready) {
-    const m = modal({
-      title: `✅ Evaluasi siklus ${cy.k} tersimpan`,
-      body: `<p>Laporan management dan raport siswa sudah terisi. Raport juga sudah bisa dilihat orang tua.</p>${ready.length ? `<div class="note ok">${ic('award')}<div><b>${ready.map(s => esc(s.name)).join(', ')}</b> sudah bintang 5 di semua tahap. Buka paspor siswa untuk membuka gaya berikutnya.</div></div>` : ''}`,
-      foot: `<a class="btn ghost" data-x href="#/dokumen/raport/${c.id}/${cy.k}">${ic('graduation-cap')} Raport</a><a class="btn pri" data-x href="#/dokumen/siklus/${c.id}/${cy.k}">Laporan management ${ic('arrow-right')}</a>`
-    });
-    new MutationObserver((_, o) => { if (!document.body.contains(m.el)) { o.disconnect(); if (location.hash.startsWith('#/evaluasi')) location.hash = '#/dashboard'; } }).observe(document.body, { childList: true });
-  }
   draw();
 }

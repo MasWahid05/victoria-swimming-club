@@ -419,3 +419,26 @@ button.comp:hover{background:var(--line-2)}
 .cls-act3{grid-template-columns:repeat(4,1fr)}@media(max-width:560px){.cls-act3{grid-template-columns:1fr 1fr}}
 
 .cyc>a{text-decoration:none!important}.cyc>a.nx{color:var(--pri)}.cyc>a:hover{border-color:var(--pri)}
+
+/* tabel siklus: satu baris = satu kelas, isian terbuka di bawah barisnya */
+.sik{border:1px solid var(--line);border-radius:16px;background:var(--card);margin-top:1rem}
+.sik-row{display:grid;grid-template-columns:1fr auto;gap:.6rem;padding:.9rem;border-top:1px solid var(--line);align-items:center;scroll-margin-top:72px}
+.sik-row:first-child{border-top:0}.sik-row.on{background:var(--soft)}
+.sik-h{display:none}
+.sik-nm{min-width:0;order:1}.sik-nm b{display:block;line-height:1.3}.sik-nm small{color:var(--mut)}
+.sik-mn{order:2}.sik-row .cyc{order:3;grid-column:1/-1}.sik-ev{order:4;grid-column:1/-1}.sik-dok{order:5;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.sik-ev .btn{width:100%}
+.sik-isi{padding:.9rem;background:var(--bg);border-top:1px solid var(--line)}.sik-isi:last-child{border-radius:0 0 16px 16px}
+.sik-kepala{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;align-items:center;margin-bottom:.8rem}.sik-kepala h2{margin:0 0 .25rem;font-size:1.1rem}
+.sik-menu{display:grid;gap:.5rem}.sik-menu .btn{justify-content:flex-start}
+.cyc.pilih .ini,.cyc.pilih .ini.on{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri)}
+@media(min-width:1100px){
+.sik-row{grid-template-columns:minmax(150px,1.1fr) minmax(280px,2fr) auto minmax(190px,1.2fr) auto;padding:.7rem .9rem}
+.sik-row>*{order:0!important;grid-column:auto!important}
+.sik-h{display:grid;padding:.55rem .9rem;color:var(--mut);font-size:.76rem;font-weight:700;background:var(--line-2);border-radius:16px 16px 0 0}
+.sik-row,.sik-h{grid-template-columns:minmax(150px,1.1fr) minmax(280px,2fr) 128px minmax(200px,1.3fr) 44px}
+}
+@media(max-width:600px){
+.sik-isi{padding:.6rem}.sik-isi .card{padding:.85rem}
+.sik-isi .who-row{display:flex;flex-wrap:wrap}.sik-isi .who-row .nm{flex:1 1 calc(100% - 60px);min-width:0}.sik-isi .who-row .pill-btn{flex:1}
+}

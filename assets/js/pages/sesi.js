@@ -1,10 +1,10 @@
 // ABSEN PERTEMUAN — tiap latihan cukup absen + foto. Materi & bintang diisi sekali per siklus di evaluasi.js
-import { S, list, get, add, set, update } from '../data.js?v=20261227l';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261227l';
-import { cycleState, sortName } from '../logic.js?v=20261227l';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227l';
-import { ubahTanggal, hapusPertemuan, cekSiklus, simpanSiklus } from './ubahsiklus.js?v=20261227l';
-import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227l';
+import { S, list, get, add, set, update } from '../data.js?v=20261227m';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261227m';
+import { cycleState, sortName } from '../logic.js?v=20261227m';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227m';
+import { ubahTanggal, hapusPertemuan, cekSiklus, simpanSiklus } from './ubahsiklus.js?v=20261227m';
+import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227m';
 
 export const reportText = r => {
   const L = [`*LAPORAN LATIHAN — ${String(S.settings.name || '').toUpperCase()}*`, `${r.className} · ${r.label || tgl(r.date)}`, '', `*Kehadiran (${(r.present || []).length} siswa)*`];
@@ -17,7 +17,10 @@ export const reportText = r => {
   return L.join('\n');
 };
 
-export default async function render(root, [classId, dateParam]) {
+// opt dari tabel siklus: { info, pindah(tanggal|'evaluasi'), tersimpan(tanggal, info), tutup(), kotor }. Dibuka lewat alamat lama #/sesi/… → dialihkan ke tabel.
+const alihkan = ke => { history.replaceState(null, '', '#/schedule/siklus/' + ke); dispatchEvent(new HashChangeEvent('hashchange')); };
+
+export default async function render(root, [classId, dateParam], opt = {}) {
   const c = await get('classes', classId);
   if (!c) { root.innerHTML = empty('Kelas tidak ditemukan', 'calendar-x'); return; }
   let date = /^\d{4}-\d{2}-\d{2}$/.test(dateParam || '') ? dateParam : ymd();
@@ -32,23 +35,23 @@ export default async function render(root, [classId, dateParam]) {
   // hanya tanggal pertemuan yang ditetapkan di Jadwal yang bisa diisi
   const st = cycleState(c, reps);
   if (!old && !st.cys.some(x => x.slots.some(t => t.date === date && !t.r))) {
-    if (!st.next) { root.innerHTML = `<a href="#/dashboard" class="small">${ic('arrow-left')} Beranda</a><div class="card" style="margin-top:.6rem">${empty(`Semua pertemuan ${c.name} sudah terisi. Masukkan dulu kelas ini ke siklus ${st.baru}.`, 'calendar-plus')}<a class="btn pri block" href="#/schedule/siklus/${st.baru}/${c.id}">${ic('plus')} Masukkan ke siklus ${st.baru}</a></div>`; paint(); return; }
-    history.replaceState(null, '', `#/sesi/${classId}/${st.next.date}`); return render(root, [classId, st.next.date]); }
+    if (opt.pindah) { root.innerHTML = `<div class="card">${empty('Tanggal ini sudah tidak ada di siklus. Pilih tanggal lain di tabel.', 'calendar-x')}</div>`; paint(); return; }
+    return alihkan(st.next ? `${st.next.k}/${classId}/${st.next.date}` : `${st.baru}/${classId}`); }
+  if (!opt.pindah) return alihkan(`${st.cys.find(x => x.slots.some(t => t.date === date)).k}/${classId}/${date}`);
   const cy = st.cys.find(x => x.slots.some(t => t.date === date)), slot = cy.slots.find(t => t.date === date);
   const terisi = cy.slots.filter(t => t.r).length + (old ? 0 : 1), pos = { n: slot.n, cy: { k: cy.k, per: cy.per, done: terisi >= cy.per } };
   let nanti = !old && date > ymd(); // belum waktunya
   // state
   const att = {}; studs.forEach(s => att[s.id] = (attDoc && attDoc.records[s.id]) || 'H');
-  let ubah = false;
+  let ubah = false; const rep = opt.info; opt.kotor = () => ubah;
   const photos = old ? [...(old.photos || [])] : [];
   let trial = old ? old.trial || '' : '';
 
   const count = () => Object.values(att).filter(v => v === 'H').length;
   const draw = () => {
-    root.innerHTML = `<a href="#/dashboard" class="small">${ic('arrow-left')} Beranda</a>
-    <div class="page-head" style="margin-top:.4rem"><div><h1>${esc(c.name)}</h1><p class="muted"><b>Siklus ${pos.cy.k} · Pertemuan ${pos.n} dari ${pos.cy.per}</b> · ${tgl(date)}, ${esc(c.start)}–${esc(c.end)}</p></div>${old ? `<span class="badge ok">${ic('check')} Absen sudah tersimpan — Anda sedang mengedit</span>` : ''}</div>
-    <div class="card" style="padding:.8rem;margin-bottom:.8rem"><div class="row-between small" style="flex-wrap:wrap;gap:.5rem"><b style="white-space:nowrap">Tanggal siklus ${cy.k}</b>${slot.r ? `<span class="row gap"><button type="button" class="btn soft sm" id="ut">${ic('calendar-days')} Ubah tanggal</button><button type="button" class="btn ghost sm" id="hp" style="color:var(--bad)">${ic('trash-2')} Hapus</button></span>` : `<button type="button" class="btn soft sm" id="gs">${ic('repeat')} Ganti hari</button>`}</div>
-      <div class="cyc pilih" style="margin-top:.5rem">${cy.slots.map(t => `<button type="button" data-tg="${t.date}" class="${t.r ? 'on' : ''} ${t === slot ? 'ini' : ''}" ${!t.r && t.date > ymd() && t !== st.next ? 'disabled' : ''} aria-pressed="${t === slot}"><small>${t.r ? '✓ ' : ''}Pertemuan ${t.n}</small>${tglP(t.date)}</button>`).join('')}</div></div>
+    root.innerHTML = `<div class="sik-kepala"><div><h2>Pertemuan ${pos.n} dari ${pos.cy.per} · ${tgl(date)}</h2>${old ? `<span class="badge ok">${ic('check')} Sudah tersimpan, bisa diedit</span>` : ''}</div>
+      <div class="row gap">${slot.r ? `<button type="button" class="btn soft sm" id="ut">${ic('calendar-days')} Ubah tanggal</button><button type="button" class="btn ghost sm" id="hp" style="color:var(--bad)">${ic('trash-2')} Hapus</button>` : `<button type="button" class="btn soft sm" id="gs">${ic('repeat')} Ganti hari</button>`}<button type="button" class="icon-btn" id="tt" aria-label="Tutup">${ic('x')}</button></div></div>
+    ${rep && !ubah ? hasilSimpan() : ''}
     ${nanti ? `<div class="note" style="margin-bottom:.8rem">${ic('calendar-clock')}<div>Pertemuan ${slot.n} dijadwalkan <b>${tgl(date)}</b>. Hari itu belum tiba. Kalau latihannya sudah berlangsung di tanggal lain, isi saja absen dan fotonya. Tanggalnya ditanyakan saat menyimpan.</div></div>` : ''}
     ${gantiInfo(c, date) ? `<div class="note" style="margin-bottom:.8rem">${ic('repeat')}<div>Hari pengganti dari <b>${tgl(gantiInfo(c, date).dari)}</b>${gantiInfo(c, date).alasan ? ` (${esc(gantiInfo(c, date).alasan)})` : ''}.</div></div>` : ''}
     <section class="card sec" id="s1"><h2>Absen ${count()}/${studs.length} hadir <span class="muted small" style="font-weight:600">— semua sudah "Hadir", ketuk yang tidak datang</span></h2>
@@ -71,16 +74,14 @@ export default async function render(root, [classId, dateParam]) {
 
   const bind = () => {
     $$('[data-a]', root).forEach(b => b.onclick = () => { att[b.dataset.a] = b.dataset.v; ubah = true; keepScroll(draw); });
-    $$('[data-tg]', root).forEach(b => b.onclick = async () => {
-      if (b.dataset.tg === date) return;
-      if (ubah && !(await confirmDlg('Isian yang baru diubah belum disimpan. Pindah tanggal?', 'Pindah', false))) return;
-      location.hash = `#/sesi/${classId}/${b.dataset.tg}`;
-    });
-    const buka = t => { const ke = `#/sesi/${classId}/${t}`; if (location.hash === ke) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = ke; };
+    $('#tt', root).onclick = opt.tutup;
+    const buka = t => { ubah = false; opt.pindah(t); }, text = rep && reportText(rep);
+    const lj = $('#lj', root); if (lj) lj.onclick = () => opt.pindah(lj.dataset.ke);
+    const cp = $('#cp', root); if (cp) { cp.onclick = () => copyText(text); $('#pd', root).onclick = e => busy(e.currentTarget, () => reportPdfSave(rep)); }
     const gs = $('#gs', root); if (gs) gs.onclick = () => gantiHari(c, st, slot, buka);
     const ut = $('#ut', root); if (ut) ut.onclick = async () => { if (ubah && !(await confirmDlg('Absen atau foto yang baru diubah belum disimpan dan akan hilang. Lanjut ubah tanggal?', 'Lanjut', false))) return; ubahTanggal(c, st, slot, buka); };
     const hp = $('#hp', root); if (hp) hp.onclick = () => busy(hp, async () => { if (await hapusPertemuan(c, st, slot)) buka(date); });
-    $('#trial', root).oninput = e => trial = e.target.value;
+    $('#trial', root).oninput = e => { trial = e.target.value; ubah = true; };
     $$('[data-rp]', root).forEach(b => b.onclick = () => { photos.splice(+b.dataset.rp, 1); ubah = true; keepScroll(draw); });
     const pf = $('#pf', root);
     if (pf) pf.onchange = async () => { for (const f of [...pf.files].slice(0, 4 - photos.length)) { try { photos.push(await compressImage(f, 900, 0.6)); ubah = true; } catch (e) { toast(e.message, 'err'); } } keepScroll(draw); };
@@ -104,7 +105,7 @@ export default async function render(root, [classId, dateParam]) {
       busy(e.currentTarget, async () => {
         await simpanSiklus(c, st, cy.k, cy.k, patch);
         cy.slots.sort((a, b) => (a === slot ? baru : a.date).localeCompare(b === slot ? baru : b.date)).forEach((t, i) => { t.i = i; t.n = i + 1; }); pos.n = slot.n; // urutan mengikuti tanggal
-        date = slot.date = baru; nanti = false; history.replaceState(null, '', `#/sesi/${classId}/${baru}`); hasil = true; m.close();
+        date = slot.date = baru; nanti = false; hasil = true; m.close();
       });
     };
     new MutationObserver((_, o) => { if (!document.body.contains(m.el)) { o.disconnect(); res(hasil); } }).observe(document.body, { childList: true });
@@ -124,20 +125,16 @@ export default async function render(root, [classId, dateParam]) {
         trial: trial.trim(), photos, author: S.profile.name, updatedAt: new Date().toISOString() };
       const baru = { materials: [], achievements: [], closing: S.settings.dailyClosing || '' };
       if (old) await update('reports', old.id, isi); else await add('reports', { ...baru, ...isi, createdAt: new Date().toISOString() });
-      done({ ...baru, ...(old || {}), ...isi });
+      toast(`Absen pertemuan ${pos.n} tersimpan`); ubah = false; await opt.tersimpan(date, { ...baru, ...(old || {}), ...isi });
     });
   }
 
-  function done(rep) {
-    const text = reportText(rep);
-    const m = modal({
-      title: `✅ Absen pertemuan ${pos.n} tersimpan`, body: `${pos.cy.done ? `<div class="note ok" style="margin-bottom:.8rem">${ic('party-popper')}<div><b>Absen siklus ${pos.cy.k} lengkap!</b> Sekarang pilih materi dan beri bintang untuk siklus ini.<div class="row gap" style="margin-top:.6rem"><a class="btn pri sm" data-x href="#/evaluasi/${classId}/${pos.cy.k}">Isi evaluasi siklus ${pos.cy.k} ${ic('arrow-right')}</a></div></div></div>` : `<p>${terisi} dari ${pos.cy.per} pertemuan siklus ${pos.cy.k} sudah terisi.</p>`}<p>Kirim kabar kehadiran ke grup WhatsApp orang tua (boleh dilewati):</p>
-      <div class="preview">${esc(text)}</div>${photos.length ? `<p class="muted small" style="margin-top:.6rem">${ic('image')} Foto tidak ikut tersalin. Lampirkan manual di WhatsApp, atau kirim PDF-nya.</p>` : ''}`,
-      foot: `<button class="btn ghost" id="pd">${ic('file-down')} PDF</button><button class="btn ghost" id="cp">${ic('copy')} Salin</button><a class="btn wa" target="_blank" rel="noopener" href="${waLink('', text)}">${ic('send')} Buka WhatsApp</a>`
-    });
-    $('#cp', m.el).onclick = () => copyText(text);
-    $('#pd', m.el).onclick = e => busy(e.currentTarget, () => reportPdfSave(rep));
-    new MutationObserver((_, o) => { if (!document.body.contains(m.el)) { o.disconnect(); if (location.hash.startsWith('#/sesi')) location.hash = '#/dashboard'; } }).observe(document.body, { childList: true });
+  // setelah disimpan tetap di sini: tombol lanjut & pesan WhatsApp tampil di atas isian
+  function hasilSimpan() {
+    const lanjut = cy.slots.find(t => !t.r), ev = cy.done && !cy.siap;
+    return `<div class="note ok" style="margin-bottom:.8rem">${ic('circle-check')}<div style="flex:1"><b>Pertemuan ${pos.n} tersimpan.</b> ${ev ? `Absen siklus ${cy.k} sudah lengkap, tinggal evaluasi.` : lanjut ? `${cy.reps.length} dari ${cy.per} pertemuan sudah terisi.` : ''}
+      <div class="row gap" style="margin-top:.6rem">${ev ? `<button type="button" class="btn pri sm" id="lj" data-ke="evaluasi">${ic('star')} Isi evaluasi siklus ${cy.k}</button>` : lanjut ? `<button type="button" class="btn pri sm" id="lj" data-ke="${lanjut.date}">Isi pertemuan ${lanjut.n} ${ic('arrow-right')}</button>` : ''}
+        <a class="btn wa sm" target="_blank" rel="noopener" href="${esc(waLink('', reportText(rep)))}">${ic('send')} Kirim WA</a><button type="button" class="btn ghost sm" id="cp">${ic('copy')} Salin pesan</button><button type="button" class="btn ghost sm" id="pd">${ic('file-down')} PDF</button></div></div></div>`;
   }
   draw();
 }

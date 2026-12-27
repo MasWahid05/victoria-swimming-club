@@ -1,37 +1,95 @@
 // JADWAL → TAB SIKLUS: pilih satu siklus, lalu masukkan sendiri kelas yang ikut beserta tanggal pertemuannya.
 // Disimpan di classes.siklus = { '3': ['2026-11-29', …] }.
-import { list, update } from '../data.js?v=20261227l';
-import { $, $$, esc, ic, paint, toast, modal, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261227l';
-import { cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227l';
-import { cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261227l';
-import { gantiInfo } from './gantihari.js?v=20261227l';
+import { list, update, isAdmin } from '../data.js?v=20261227m';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261227m';
+import { cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227m';
+import { cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261227m';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227m';
+import { classForm, memberModal } from './schedule.js?v=20261227m';
+import sesi from './sesi.js?v=20261227m';
+import evaluasi from './evaluasi.js?v=20261227m';
+import { unduhDokumen } from './dokumen.js?v=20261227m';
 
-export const tabsJadwal = on => `<div class="tabs" role="tablist">${[['', 'Kelas', 'calendar-days'], ['siklus', 'Siklus', 'refresh-cw']].map(([k, l, i]) => `<a role="tab" href="#/schedule${k ? '/' + k : ''}" class="${on === k ? 'on' : ''}" aria-selected="${on === k}">${ic(i)} ${l}</a>`).join('')}</div>`;
+export const tabsJadwal = on => `<div class="tabs" role="tablist">${[['siklus', 'Tabel Siklus', 'refresh-cw'], ['kelas', 'Detail Kelas', 'calendar-days']].map(([k, l, i]) => `<a role="tab" href="#/schedule/${k}" class="${on === k ? 'on' : ''}" aria-selected="${on === k}">${ic(i)} ${l}</a>`).join('')}</div>`;
 
-export async function tabSiklus(root, [, k0, buka]) {
-  const [classes, students, reports] = await Promise.all([list('classes'), list('students'), list('reports')]);
-  const rows = classes.sort(timeSort).map(c => ({ c, st: cycleState(c, reports), n: students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif').length }));
-  const maks = Math.max(1, ...rows.flatMap(x => x.st.cys.map(y => y.k)));
-  const k = +k0 >= 1 && +k0 <= 99 ? +k0 : Math.max(1, ...rows.filter(x => x.st.run).map(x => x.st.run.k), rows.some(x => x.st.run) ? 1 : maks);
-  const isi = y => rows.filter(x => x.st.cys.some(z => z.k === y)).length;
-  const masuk = rows.filter(x => x.st.cys.some(y => y.k === k)), luar = rows.filter(x => !masuk.includes(x) && x.c.status !== 'Selesai');
-  const again = y => { const h = `#/schedule/siklus/${y || k}`; if (location.hash === h) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h; };
+// Satu halaman kerja: tiap baris = satu kelas. Absen, foto & evaluasi terbuka tepat di bawah barisnya dan tetap di sini setelah disimpan.
+// alamat: #/schedule/siklus/<k>/<kelas>/<tanggal | evaluasi>; tanpa tanggal & kelas belum ikut → pilihan memasukkan kelas
+export async function tabSiklus(root, [, k0, cid0, isi0]) {
+  let classes, rows, students, levels, k = +k0 >= 1 && +k0 <= 99 ? +k0 : 0, kini = null, giliran = 0;
+  const panel = document.createElement('div'); panel.className = 'sik-isi';
+  const muat = async () => {
+    let reports; [classes, students, reports, levels] = await Promise.all([list('classes'), list('students'), list('reports'), list('levels')]);
+    rows = [...classes].sort(timeSort).map(c => ({ c, st: cycleState(c, reports), n: students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif').length }));
+    if (!k) try { k = +sessionStorage.getItem('sp_siklus') || 0; } catch { } // kembali ke siklus yang terakhir dibuka
+    if (!k) k = Math.max(1, ...rows.filter(x => x.st.run).map(x => x.st.run.k), rows.some(x => x.st.run) ? 1 : Math.max(1, ...rows.flatMap(x => x.st.cys.map(y => y.k))));
+  };
+  const cari = id => rows.find(x => x.c.id === id), siklusnya = x => x.st.cys.find(y => y.k === k);
+  const alamat = () => { try { sessionStorage.setItem('sp_siklus', k); } catch { } history.replaceState(null, '', `#/schedule/siklus/${k}${kini ? `/${kini.cid}/${kini.isi}` : ''}`); };
+  const luar = () => rows.filter(x => !siklusnya(x) && x.c.status !== 'Selesai');
 
-  root.innerHTML = pageHead('Jadwal', 'Pilih siklusnya, lalu masukkan kelas yang ikut.') + tabsJadwal('siklus') +
-    `<div class="chips">${Array.from({ length: Math.max(maks + 1, k) }, (_, i) => i + 1).map(y => `<a class="chip ${y === k ? 'on' : ''}" href="#/schedule/siklus/${y}" style="text-decoration:none">Siklus ${y}${isi(y) ? ` (${isi(y)})` : ''}</a>`).join('')}</div>
-    <div class="row-between" style="margin:1rem 0 .7rem"><h2 class="h2" style="margin:0">Siklus ${k} <span class="muted small" style="font-weight:600">· ${masuk.length} kelas</span></h2>${luar.length ? `<button class="btn pri" id="tb">${ic('plus')} Masukkan kelas</button>` : ''}</div>
-    ${masuk.length ? `<div class="grid-cards">${masuk.map(({ c, st, n }) => { const y = st.cys.find(z => z.k === k), nx = y.slots.find(t => !t.r); return `<article class="cls"><div class="cls-top"><div class="cls-time">${esc(c.start)}<small>${DAYS[c.day]}</small></div><div style="flex:1;min-width:0"><h3>${esc(c.name)}</h3><div class="muted small">${n} siswa · ${y.reps.length}/${y.per} pertemuan terisi</div></div><span class="badge ${y.siap ? 'ok' : y.done ? 'warn' : 'pri'}">${y.siap ? 'Selesai' : y.done ? 'Perlu evaluasi' : y.reps.length ? 'Berjalan' : 'Belum mulai'}</span></div>
-      <div class="cyc">${y.slots.map(t => `<a href="#/sesi/${c.id}/${t.date}" aria-label="Buka pertemuan ${t.n}" class="${t.r ? 'on' : t === nx ? 'nx' : ''}"><small>${t.r ? '✓' : t.n}</small>${tglP(t.date)}${gantiInfo(c, t.date) ? '<small>pengganti</small>' : ''}</a>`).join('')}</div>
-      <div class="row gap">${nx ? `<a class="btn pri sm" href="#/sesi/${c.id}/${nx.date}">${ic('clipboard-check')} Isi absen</a>` : `<a class="btn ${y.siap ? 'ghost' : 'pri'} sm" href="#/evaluasi/${c.id}/${k}">${ic('star')} ${y.siap ? 'Lihat evaluasi' : 'Isi evaluasi'}</a>`}
-        <button class="btn ghost sm" data-u="${c.id}">${ic('pencil')} Ubah</button><button class="btn ghost sm" data-k="${c.id}" style="color:var(--bad)">${ic('trash-2')} Hapus</button></div></article>`; }).join('')}</div>`
-      : `<div class="card">${empty(classes.length ? `Belum ada kelas di siklus ${k}. Tekan "Masukkan kelas" untuk memilih kelasnya.` : 'Belum ada kelas. Buat dulu di tab Kelas.', 'calendar-plus')}</div>`}`;
-  paint();
-  const cari = id => rows.find(x => x.c.id === id);
-  const tb = $('#tb', root); if (tb) tb.onclick = () => tambah(k, luar, again);
-  $$('[data-u]', root).forEach(b => b.onclick = () => ubah(cari(b.dataset.u), k, again));
-  $$('[data-k]', root).forEach(b => b.onclick = () => busy(b, async () => { const { c, st } = cari(b.dataset.k); if (await hapusSiklus(c, st, k)) again(); }));
-  // dibuka dari Beranda: langsung ke pilihan kelas dengan kelas itu sudah dicentang
-  if (buka && luar.some(x => x.c.id === buka)) { history.replaceState(null, '', `#/schedule/siklus/${k}`); tambah(k, luar, again, buka); }
+  const baris = x => {
+    const { c, st, n } = x, y = siklusnya(x), nx = y.slots.find(t => !t.r), on = kini && kini.cid === c.id;
+    return `<div class="sik-row ${on ? 'on' : ''}" data-row="${c.id}">
+      <div class="sik-nm"><b>${esc(c.name)}</b><small>${DAYS[c.day]} ${esc(c.start)} · ${n} siswa</small></div>
+      <div class="cyc pilih">${y.slots.map(t => `<button type="button" data-b="${t.date}" class="${t.r ? 'on' : t === nx ? 'nx' : ''} ${on && kini.isi === t.date ? 'ini' : ''}" aria-label="${esc(c.name)} pertemuan ${t.n}, ${tglP(t.date)}, ${t.r ? 'sudah diisi' : 'belum diisi'}"><small>${t.r ? '✓' : t.n}</small>${tglP(t.date)}${gantiInfo(c, t.date) ? '<small>pengganti</small>' : ''}</button>`).join('')}</div>
+      <div class="sik-ev"><button type="button" class="btn sm ${y.siap ? 'soft' : y.done ? 'pri' : 'ghost'}" data-b="evaluasi" ${y.done ? '' : 'disabled title="Terbuka setelah semua absen terisi"'}>${ic(y.done ? 'star' : 'lock')} Evaluasi${y.siap ? ' ✓' : ''}</button></div>
+      <div class="sik-dok">${y.siap ? `<button type="button" class="btn ghost sm" data-d="laporan" title="Unduh Laporan Management (PDF)">${ic('file-down')} Laporan</button><button type="button" class="btn ghost sm" data-d="raport" title="Unduh raport semua siswa (PDF)">${ic('file-down')} Raport</button><a class="btn ghost sm" href="#/dokumen/honor" title="Buka invoice honor">${ic('receipt')} Invoice</a>` : `<span class="muted small">Dokumen terbuka setelah evaluasi</span>`}</div>
+      <button type="button" class="icon-btn sik-mn" data-menu aria-label="Kelola ${esc(c.name)}">${ic('ellipsis-vertical')}</button></div>`;
+  };
+
+  const draw = () => {
+    const y0 = window.scrollY, masuk = rows.filter(siklusnya), sisa = luar(), maks = Math.max(1, ...rows.flatMap(x => x.st.cys.map(y => y.k)));
+    const jml = q => rows.filter(x => x.st.cys.some(z => z.k === q)).length;
+    root.innerHTML = pageHead('Jadwal', 'Ketuk tanggal untuk mengisi absen & foto. Semuanya dikerjakan di halaman ini.', `<a class="btn ghost" href="#/schedule/atur">${ic('move')} Atur Siswa</a>${isAdmin() ? `<button class="btn pri" id="addC">${ic('plus')} Tambah Kelas</button>` : ''}`) + tabsJadwal('siklus') +
+      `<div class="chips">${Array.from({ length: Math.max(maks + 1, k) }, (_, i) => i + 1).map(q => `<button type="button" class="chip ${q === k ? 'on' : ''}" data-q="${q}">Siklus ${q}${jml(q) ? ` (${jml(q)})` : ''}</button>`).join('')}</div>
+      <div class="sik">${masuk.length ? `<div class="sik-row sik-h"><span>Kelas</span><span>Pertemuan</span><span>Evaluasi</span><span>Dokumen</span><span></span></div>${masuk.map(baris).join('')}` : `<div style="padding:1rem">${empty(classes.length ? `Belum ada kelas di siklus ${k}. Masukkan dari daftar di bawah.` : 'Belum ada kelas. Tekan "Tambah Kelas".', 'calendar-plus')}</div>`}</div>
+      ${sisa.length ? `<div class="card" style="margin-top:1rem"><div class="row-between"><h2 class="h2" style="margin:0">Belum masuk siklus ${k}</h2>${sisa.length > 1 ? `<button class="btn ghost sm" id="tb">${ic('plus')} Masukkan beberapa</button>` : ''}</div>${sisa.map(({ c, st }) => `<div class="row-between" style="padding:.55rem 0;border-top:1px solid var(--line);margin-top:.55rem"><span><b>${esc(c.name)}</b><br><small class="muted">${DAYS[c.day]} ${esc(c.start)}${st.cys.length ? ` · terakhir siklus ${st.cys[st.cys.length - 1].k}` : ''}</small></span><button class="btn soft sm" data-masuk="${c.id}">${ic('plus')} Masukkan</button></div>`).join('')}</div>` : ''}`;
+    const r = kini && $(`[data-row="${kini.cid}"]`, root); if (r) r.after(panel);
+    paint(); window.scrollTo(0, y0);
+  };
+  const segar = async () => { await muat(); if (kini && !(cari(kini.cid) && siklusnya(cari(kini.cid)))) kini = null; alamat(); draw(); };
+  const again = async ke => { kini = null; if (ke) k = ke; await segar(); };
+  const kotorBoleh = async () => !(kini && kini.opt && kini.opt.kotor && kini.opt.kotor()) || confirmDlg('Isian yang baru diubah belum disimpan dan akan hilang. Lanjut?', 'Lanjut', false);
+  const keBaris = () => { const r = kini && $(`[data-row="${kini.cid}"]`, root); if (r) r.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+
+  // buka absen satu tanggal atau evaluasi di bawah baris kelasnya; info = hasil simpan yang baru saja terjadi
+  async function buka(cid, isi, info) {
+    const my = ++giliran, opt = { info, pindah: async (d, i) => { if (i || await kotorBoleh()) return buka(cid, d, i); }, tersimpan: (d, i) => buka(cid, d, i), tutup };
+    kini = { cid, isi, opt }; await segar(); if (!kini || my !== giliran) return;
+    if (!info) panel.innerHTML = '<div class="loading"><span class="spin"></span></div>';
+    const box = document.createElement('div');
+    try { await (isi === 'evaluasi' ? evaluasi : sesi)(box, [cid, isi === 'evaluasi' ? k : isi], opt); }
+    catch (e) { console.error(e); box.innerHTML = `<div class="card err">${ic('triangle-alert')} <b>Gagal memuat.</b> Periksa internet lalu ketuk lagi tanggalnya.</div>`; }
+    if (my !== giliran) return;
+    panel.replaceChildren(box); paint(); keBaris();
+  }
+  async function tutup() { if (!(await kotorBoleh())) return; giliran++; kini = null; alamat(); draw(); }
+
+  root.onclick = async e => {
+    const b = e.target.closest('button'); if (!b || panel.contains(b) || !root.contains(b)) return;
+    const row = b.closest('[data-row]'), x = row && cari(row.dataset.row);
+    if (b.dataset.b) { const sama = kini && kini.cid === x.c.id && kini.isi === b.dataset.b; if (sama) return tutup(); if (await kotorBoleh()) buka(x.c.id, b.dataset.b); }
+    else if (b.dataset.d) busy(b, () => unduhDokumen(b.dataset.d, x.c.id, k));
+    else if (b.dataset.q) { if (!(await kotorBoleh())) return; giliran++; kini = null; k = +b.dataset.q; alamat(); draw(); }
+    else if (b.dataset.masuk) { const y = luar().filter(z => z.c.id === b.dataset.masuk); tambah(k, y, again, b.dataset.masuk); }
+    else if (b.id === 'tb') tambah(k, luar(), again);
+    else if (b.id === 'addC') classForm(null, levels, again, classes, k);
+    else if ('menu' in b.dataset) menu(x);
+  };
+  const menu = async x => {
+    if (!(await kotorBoleh())) return; const { c, st } = x, nx = siklusnya(x).slots.find(t => !t.r);
+    const m = modal({ title: c.name, body: `<div class="sik-menu">${[['siswa', 'users', 'Atur siswa di kelas ini'], ['tgl', 'calendar-days', 'Ubah tanggal / nomor siklus'], ...(nx ? [['ganti', 'repeat', 'Ganti hari + pesan ke orang tua']] : []), ['kelas', 'pencil', 'Ubah data kelas'], ['hapus', 'trash-2', `Hapus dari siklus ${k}`]].map(([a, i, l]) => `<button type="button" class="btn ghost block" data-m="${a}" ${a === 'hapus' ? 'style="color:var(--bad)"' : ''}>${ic(i)} ${l}</button>`).join('')}</div>` });
+    m.el.addEventListener('click', async e => {
+      const a = (e.target.closest('[data-m]') || { dataset: {} }).dataset.m; if (!a) return; m.close();
+      if (a === 'siswa') memberModal(c, students, again); if (a === 'tgl') ubah(x, k, again); if (a === 'kelas') classForm(c, levels, again, classes);
+      if (a === 'ganti') gantiHari(c, st, nx, () => again()); if (a === 'hapus') { try { if (await hapusSiklus(c, st, k)) again(); } catch (er) { console.error(er); toast('Gagal menghapus. Periksa internet lalu coba lagi.', 'err'); } }
+    });
+  };
+
+  await muat(); draw();
+  const x0 = cid0 && cari(cid0);
+  if (x0 && siklusnya(x0) && isi0) await buka(cid0, isi0).then(() => setTimeout(keBaris, 60));
+  else if (x0 && !siklusnya(x0)) { alamat(); tambah(k, luar().filter(x => x === x0), again, cid0); }
 }
 
 // tanggal yang sama tidak boleh dipakai dua siklus di kelas yang sama

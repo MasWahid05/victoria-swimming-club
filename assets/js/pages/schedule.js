@@ -1,13 +1,14 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227l';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227l';
-import { cycleState, tulisSiklus, byOrder, genSessions, mingguan, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227l';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227l';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227l';
-import { tabSiklus, tabsJadwal } from './siklus.js?v=20261227l';
-import { board, syncSoon } from './kelasboard.js?v=20261227l';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227m';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227m';
+import { cycleState, tulisSiklus, byOrder, genSessions, mingguan, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227m';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227m';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227m';
+import { tabSiklus, tabsJadwal } from './siklus.js?v=20261227m';
+import { board, syncSoon } from './kelasboard.js?v=20261227m';
 
 export default async function render(root, parts = []) {
-  if (parts[0] === 'siklus') return tabSiklus(root, parts);
+  if (!['kelas', 'atur'].includes(parts[0])) return tabSiklus(root, parts);
+  root.onclick = null;
   const [classes, students, levels, reports] = await Promise.all([list('classes'), list('students'), list('levels'), list('reports')]);
   const lvName = id => (levels.find(l => l.id === id) || {}).name || '-';
   const members = c => students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif');
@@ -18,7 +19,7 @@ export default async function render(root, parts = []) {
     <button class="btn ghost" id="dl">${ic('download')} Unduh Daftar</button>
     <button class="btn ghost" id="ics">${ic('calendar-plus')} Sync ke Kalender</button>
     ${isAdmin() ? `<button class="btn pri" id="addC">${ic('plus')} Tambah Kelas</button>` : ''}`) +
-    tabsJadwal('') + `<div class="chips" id="days">${[['all', 'Semua'], ...[1, 2, 3, 4, 5, 6, 0].map(d => [d, DAYS[d]])].map(([v, l]) => `<button class="chip ${v === 'all' ? 'on' : ''}" data-d="${v}">${l}</button>`).join('')}</div><div id="cl"></div>`;
+    tabsJadwal('kelas') + `<div class="chips" id="days">${[['all', 'Semua'], ...[1, 2, 3, 4, 5, 6, 0].map(d => [d, DAYS[d]])].map(([v, l]) => `<button class="chip ${v === 'all' ? 'on' : ''}" data-d="${v}">${l}</button>`).join('')}</div><div id="cl"></div>`;
 
   const draw = () => {
     const rows = classes.filter(c => day === 'all' || +c.day === +day).sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7) || String(a.start).localeCompare(b.start));
@@ -43,7 +44,7 @@ export default async function render(root, parts = []) {
     $('#cl', root).innerHTML = html + '</div>'; paint();
   };
   draw();
-  const again = () => render(root).then(paint);
+  const again = () => render(root, ['kelas']).then(paint);
   $('#days', root).onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; day = b.dataset.d; $$('.chip', $('#days', root)).forEach(x => x.classList.toggle('on', x === b)); draw(); };
   $('#cl', root).onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const c = classes.find(x => x.id === b.dataset.id);
@@ -69,7 +70,7 @@ export default async function render(root, parts = []) {
   if (parts[0] === 'atur') await board(root, again);
 }
 
-export function classForm(c, levels, done, all = []) {
+export function classForm(c, levels, done, all = [], siklusAwal = 1) {
   const others = all.filter(x => !c || x.id !== c.id);
   const cats = S.settings.categories || [];
   const CAP = { Regular: 5, Private: 2, Khusus: 1 };
@@ -89,10 +90,10 @@ export function classForm(c, levels, done, all = []) {
       <label class="f"><span>Gaya yang diajarkan</span>${sel('levelId', [['', '— Campuran / belum —'], ...[...levels].sort(byOrder).map(l => [l.id, l.name])], v.levelId)}</label>
       <label class="f"><span>Pelatih</span><input name="coach" value="${esc(v.coach)}"></label>
     </div>
-    ${c ? `<div class="note">${ic('refresh-cw')}<div>Siklus dan tanggal pertemuan diatur di <a href="#/schedule/siklus" data-x><b>Jadwal → tab Siklus</b></a>.</div></div>` : `<div class="card" style="background:var(--soft);box-shadow:none"><h3 style="margin:0">Siklus & tanggal pertemuan</h3>
-      <div class="grid2" style="margin-top:.6rem"><label class="f"><span>Masuk siklus ke-</span><input type="number" min="1" max="99" name="startCycle" required value="${esc(v.startCycle || 1)}"></label>
+    ${c ? `<div class="note">${ic('refresh-cw')}<div>Siklus dan tanggal pertemuan diatur di <a href="#/schedule/siklus" data-x><b>Jadwal → Tabel Siklus</b></a>.</div></div>` : `<div class="card" style="background:var(--soft);box-shadow:none"><h3 style="margin:0">Siklus & tanggal pertemuan</h3>
+      <div class="grid2" style="margin-top:.6rem"><label class="f"><span>Masuk siklus ke-</span><input type="number" min="1" max="99" name="startCycle" required value="${esc(v.startCycle || siklusAwal)}"></label>
       <label class="f"><span>Tanggal pertemuan 1</span><input type="date" name="startDate" required value="${esc((v.sessionDates || [])[0] || v.startDate)}"></label></div>
-      <div id="pv" class="cyc" style="margin-top:.7rem"></div><p class="muted small" style="margin:.5rem 0 0">Pertemuan berikutnya otomatis berjarak 1 minggu, dan bisa diubah nanti di tab Siklus. Siklus selanjutnya juga Anda masukkan dari sana.</p></div>`}
+      <div id="pv" class="cyc" style="margin-top:.7rem"></div><p class="muted small" style="margin:.5rem 0 0">Pertemuan berikutnya otomatis berjarak 1 minggu, dan bisa diubah nanti di Tabel Siklus. Siklus selanjutnya juga Anda masukkan dari sana.</p></div>`}
     <details><summary style="cursor:pointer;font-weight:700;color:var(--mut)">Pengaturan lanjutan</summary><div class="grid2" style="margin-top:.7rem">
       <label class="f"><span>Lokasi</span><input name="location" value="${esc(v.location)}"></label>
       <label class="f"><span>Lane</span><input name="lane" value="${esc(v.lane)}"></label>
@@ -130,7 +131,7 @@ export function classForm(c, levels, done, all = []) {
   if (cd) cd.onclick = async () => { if (await confirmDlg(`Hapus kelas ${c.name}? Siswa tetap ada, hanya keluar dari kelas ini.`)) busy(cd, async () => { await remove('classes', c.id); for (const s of await list('students', [['classId', '==', c.id]]).catch(() => [])) await update('students', s.id, { classId: '' }).catch(() => { }); m.close(); toast('Kelas dihapus'); syncSoon(); done(); }); };
 }
 
-function memberModal(c, students, done) {
+export function memberModal(c, students, done) {
   const pool = students.filter(s => (s.status || 'Aktif') === 'Aktif').sort((a, b) => (b.classId === c.id) - (a.classId === c.id) || sortName(a, b));
   const m = modal({
     title: `Siswa — ${c.name}`, body: `<p class="muted small">Centang siswa yang mengikuti kelas ini (kuota ${esc(c.capacity || '-')}).</p>

@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227l';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227l';
-import { namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227l';
-import { newPdf, imgFmt } from '../export.js?v=20261227l';
-import { terbilang } from './finance.js?v=20261227l';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227m';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227m';
+import { namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227m';
+import { newPdf, imgFmt } from '../export.js?v=20261227m';
+import { terbilang } from './finance.js?v=20261227m';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
@@ -123,6 +123,18 @@ async function pdfSiklus(c, cy, studs, ctx, o) {
   footer(doc, `${clubName()} - Laporan Harian Terkumpul - Dibuat ${tglP(ymd())}`);
   doc.save(`LAPORAN Siklus ${cy.k} ${c.name.replace(/[\\/:*?"<>|]/g, '-')}.pdf`);
   toast('PDF laporan siklus diunduh');
+}
+
+// unduh langsung dari tabel siklus, tanpa membuka menu Dokumen. jenis: 'laporan' | 'raport'
+export async function unduhDokumen(jenis, classId, k) {
+  const [classes, reports, att, students, levels] = await Promise.all([list('classes'), list('reports'), list('attendance'), list('students'), list('levels')]);
+  const ctx = { classes, reports, att, students, levels }, c = classes.find(x => x.id === classId), cy = cyclesOf(c, reports).find(x => x.k === k && x.siap);
+  if (!cy) return toast('Lengkapi absen dan evaluasinya dulu', 'err');
+  const studs = cycleStudents(c, cy, att, students);
+  if (jenis === 'laporan') { await pdfSiklus(c, cy, studs, ctx, { mgmtName: mgmt().managementName || '', coach: namaPelatih(c.coach || S.profile.name) }); return markDoc(c, cy.k, 'lap'); }
+  if (!studs.length) return toast('Belum ada siswa tercatat di siklus ini', 'err');
+  const catatan = s => { let n = savedNote(s, c, cy); if (n == null) try { n = localStorage.getItem(`sp_raport_${c.id}_${cy.k}_${s.id}`); } catch { } return (n || '').trim() || autoNote(s, raportData(s, c, cy, ctx)); };
+  await pdfRaport(studs, c, cy, ctx, catatan);
 }
 
 // ================= 2. RAPORT SISWA (orang tua) =================
