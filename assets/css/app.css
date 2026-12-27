@@ -408,7 +408,7 @@ button.comp:hover{background:var(--line-2)}
 
 /* tanggal pertemuan satu siklus */
 .cyc{flex-wrap:wrap}
-.cyc span,.cyc button{flex:1 1 60px;display:grid;place-items:center;align-content:center;min-height:46px;height:auto;padding:.25rem;border-radius:10px;background:var(--line-2);color:var(--mut);font:700 .8rem var(--font);line-height:1.25;border:1.5px solid transparent;text-align:center}
+.cyc span,.cyc button,.cyc>a{flex:1 1 60px;display:grid;place-items:center;align-content:center;min-height:46px;height:auto;padding:.25rem;border-radius:10px;background:var(--line-2);color:var(--mut);font:700 .8rem var(--font);line-height:1.25;border:1.5px solid transparent;text-align:center}
 .cyc small{font-size:.7rem;font-weight:600;opacity:.85}
 .cyc .on{background:var(--ok-s);color:var(--ok)}
 .cyc .nx{border-color:var(--pri);color:var(--pri);background:var(--card)}
@@ -417,3 +417,5 @@ button.comp:hover{background:var(--line-2)}
 .lnk2{border:0;background:none;color:var(--pri);font:700 .82rem var(--font);cursor:pointer;padding:.5rem 0}
 .lnk2{display:inline-flex;align-items:center;gap:.35rem}.lnk2 .ic{width:16px;height:16px}
 .cls-act3{grid-template-columns:repeat(4,1fr)}@media(max-width:560px){.cls-act3{grid-template-columns:1fr 1fr}}
+
+.cyc>a{text-decoration:none!important}.cyc>a.nx{color:var(--pri)}.cyc>a:hover{border-color:var(--pri)}

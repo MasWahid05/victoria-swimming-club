@@ -1,7 +1,7 @@
 // Lapisan data: Firebase (online) atau penyimpanan lokal (Mode Demo)
-import { firebaseConfig } from './config.js?v=20261227k';
-import { uid, ymd } from './ui.js?v=20261227k';
-import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261227k';
+import { firebaseConfig } from './config.js?v=20261227l';
+import { uid, ymd } from './ui.js?v=20261227l';
+import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261227l';
 
 export const DEMO = !firebaseConfig.apiKey || /GANTI/.test(firebaseConfig.apiKey);
 const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -98,6 +98,13 @@ export async function remove(col, id) {
   invalidate(col);
   if (DEMO) { delete (ldb()[col] || {})[id]; lsave(); return; }
   await F.fs.deleteDoc(F.fs.doc(F.db, col, id));
+}
+// beberapa tulisan sekaligus: berhasil semua atau tidak sama sekali. ops = [['set'|'update'|'remove', koleksi, id, data], …]
+export async function sekaligus(ops) {
+  if (DEMO) { for (const [op, col, id, d] of ops) await ({ set, update, remove })[op](col, id, d); return; }
+  const b = F.fs.writeBatch(F.db);
+  for (const [op, col, id, d] of ops) { const r = F.fs.doc(F.db, col, id); if (op === 'remove') b.delete(r); else b[op](r, clean(besar(col, d))); }
+  await b.commit(); ops.forEach(o => invalidate(o[1]));
 }
 export async function saveSettings(patch) {
   S.settings = { ...S.settings, ...patch };
