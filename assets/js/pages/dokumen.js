@@ -1,13 +1,13 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227q';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227q';
-import { timeSort, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227q';
-import { newPdf, imgFmt } from '../export.js?v=20261227q';
-import { terbilang } from './finance.js?v=20261227q';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227r';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227r';
+import { timeSort, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227r';
+import { newPdf, imgFmt } from '../export.js?v=20261227r';
+import { terbilang } from './finance.js?v=20261227r';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
-const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
+const POTONGAN = 100000; // honor pelatih per siswa = tarif PENGHUNI − potongan, sama untuk semua siswa; selisih tarif non-penghuni masuk Management
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const ST_LABEL = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Tidak hadir' };
 const clubName = () => (S.settings && S.settings.name) || 'Victoria Swimming Club';
@@ -277,7 +277,10 @@ export async function halamanInvoice(root, k0) {
   tabHonor($('#db', root), { classes, reports, att, students }, k0); paint();
 }
 function tabHonor(box, ctx, k0) {
-  const inv = S.settings.invoice || {}; const fee = { ...HONOR_DEF, ...(S.settings.honorFee || {}) };
+  const inv = S.settings.invoice || {}; let pot = +(S.settings.potongan ?? POTONGAN);
+  const harga = c => +(S.settings.tariffsResident || {})[c.category] || 0, honor = c => Math.max(0, harga(c) - pot);
+  // siswa satu kelas dipisah penghuni / non-penghuni karena bayarannya beda
+  const bagian = x => [true, false].map(res => { const siswa = x.studs.filter(s => !!s.resident === res), f = honor(x.c), bayar = tariffOf({ resident: res, category: x.c.category }, S.settings); return { res, siswa, bayar, f, pot: Math.max(0, bayar - f) }; }).filter(g => g.siswa.length);
   let pref = {}; try { pref = JSON.parse(localStorage.getItem('sp_invoice_pref') || '{}'); } catch { }
   // pick = 'idKelas|siklus' yang dicentang, hanya dari siklus yang sudah selesai dan dievaluasi
   const semua = [...ctx.classes].sort(timeSort).flatMap(c => cyclesOf(c, ctx.reports).filter(x => x.siap).map(cy => {
@@ -302,13 +305,14 @@ function tabHonor(box, ctx, k0) {
       <label class="f"><span>Atas Nama</span><input name="holder" value="${esc(pref.holder || inv.holder || S.profile.name)}"></label>
       <label class="f"><span>Perihal (kosong = otomatis)</span><input name="subject" placeholder="Honor Pelatih Kelas …"></label>
     </form>
-    <div style="margin-top:1.2rem"><h2 style="margin-top:0">Fee pelatih / siswa / siklus</h2><div class="grid3">${Object.keys(fee).map(k => `<label class="f"><span>${k}</span><input type="number" min="0" step="5000" data-fee="${k}" value="${fee[k]}"></label>`).join('')}</div></div></div></details>`;
-  const rowsOf = k => di(k).filter(x => pick.has(x.id)).map(x => { const f = +fee[x.c.category] || 0; return { ...x, f, sub: f * x.studs.length }; });
+    <div style="margin-top:1.2rem"><h2 style="margin-top:0">Pembagian per siswa per siklus</h2><label class="f"><span>Bagian Management dari siswa penghuni (Rp)</span><input type="number" min="0" step="5000" inputmode="numeric" id="pot" value="${pot}"></label><div id="bagi" style="margin-top:.6rem"></div><p class="muted small" style="margin-bottom:0">Honor pelatih sama untuk penghuni dan non-penghuni. Selisih tarif non-penghuni masuk ke Management. Tarif mengikuti Pengaturan.</p></div></div></details>`;
+  const rowsOf = k => di(k).filter(x => pick.has(x.id)).map(x => ({ ...x, gs: bagian(x), f: honor(x.c), sub: honor(x.c) * x.studs.length }));
   const draw = () => {
+    $('#bagi', box).innerHTML = Object.keys(S.settings.tariffsResident || {}).flatMap(k => [true, false].map(res => { const b = tariffOf({ resident: res, category: k }, S.settings), f = honor({ category: k }); return `<div class="small" style="padding:.4rem 0;border-top:1px solid var(--line-2)"><b>${esc(k)} ${res ? 'penghuni' : 'non-penghuni'}</b> · bayar ${rp(b)}<br>Pelatih <b>${rp(f)}</b> · Management ${rp(Math.max(0, b - f))}</div>`; })).join('');
     $('#hl', box).innerHTML = ks.map(k => { const xs = di(k), rows = rowsOf(k), n = rows.length, blm = xs.filter(x => !sudah(x)).length;
       return `<details class="card inv-k" data-k="${k}" ${buka.has(k) ? 'open' : ''}><summary><input type="checkbox" data-sik="${k}" ${n === xs.length ? 'checked' : ''} aria-label="Pilih siklus ${k}"><b>Siklus ${k}</b><span class="muted small">${n} dari ${xs.length} kelas dipilih</span><span class="badge ${blm ? 'warn' : 'ok'}">${blm ? `${blm} belum diinvoice` : 'Sudah diinvoice'}</span></summary>
-        ${xs.map(x => { const f = +fee[x.c.category] || 0; return `<label class="inv-r"><input type="checkbox" data-pick="${x.id}" ${pick.has(x.id) ? 'checked' : ''}><span class="grow"><b>${esc(x.c.name)}</b> ${sudah(x) ? `<span class="badge ok">Diinvoice ${tglS(sudah(x))}</span>` : ''}<br><small class="muted">${tglS(x.cy.from)} – ${tglS(x.cy.until)} · ${x.cy.reps.length} sesi · ${x.studs.length} siswa × ${rp(f)}<br>${esc(x.studs.map(s => s.name).join(', '))}</small></span><b class="nw">${rp(f * x.studs.length)}</b></label>`; }).join('')}
-        <div class="inv-t"><div><small class="muted">Total siklus ${k} (${n} kelas)</small><b>${rp(rows.reduce((t, r) => t + r.sub, 0))}</b></div><button type="button" class="btn pri" data-mk="${k}" ${n ? '' : 'disabled'}>${ic('file-down')} Unduh Invoice Siklus ${k}</button></div></details>`; }).join('');
+        ${xs.map(x => { const f = honor(x.c); return `<label class="inv-r"><input type="checkbox" data-pick="${x.id}" ${pick.has(x.id) ? 'checked' : ''}><span class="grow"><b>${esc(x.c.name)}</b> ${sudah(x) ? `<span class="badge ok">Diinvoice ${tglS(sudah(x))}</span>` : ''}<br><small class="muted">${tglS(x.cy.from)} – ${tglS(x.cy.until)} · ${x.cy.reps.length} sesi · ${x.studs.length} siswa × ${rp(f)}${bagian(x).map(g => `<br>${g.siswa.length} ${g.res ? 'penghuni' : 'non-penghuni'}: bayar ${rp(g.bayar)}, Management ${rp(g.pot)}`).join('')}<br>${esc(x.studs.map(s => s.name).join(', '))}</small></span><b class="nw">${rp(f * x.studs.length)}</b></label>`; }).join('')}
+        <div class="inv-t"><div><small class="muted">Bayaran siswa ${rp(jml(rows, 'bayar'))}<br>Untuk Management − ${rp(jml(rows, 'pot'))}</small><b>${rp(rows.reduce((t, r) => t + r.sub, 0))}</b><small class="muted">Honor pelatih siklus ${k} (${n} kelas)</small></div><button type="button" class="btn pri" data-mk="${k}" ${n ? '' : 'disabled'}>${ic('file-down')} Unduh Invoice Siklus ${k}</button></div></details>`; }).join('');
     $$('.inv-k', box).forEach(d => d.ontoggle = () => d.open ? buka.add(+d.dataset.k) : buka.delete(+d.dataset.k));
     $$('[data-sik]', box).forEach(e => { const k = +e.dataset.sik, xs = di(k), n = rowsOf(k).length; e.indeterminate = n > 0 && n < xs.length;
       e.onchange = () => { const blm = xs.filter(x => !sudah(x)); n ? xs.forEach(x => pick.delete(x.id)) : (blm.length ? blm : xs).forEach(x => pick.add(x.id)); if (!n) buka.add(k); draw(); }; });
@@ -317,29 +321,33 @@ function tabHonor(box, ctx, k0) {
   };
   draw();
   box.addEventListener('change', e => {
-    const p = e.target.dataset.pick, f = e.target.dataset.fee;
+    const p = e.target.dataset.pick;
     if (p) { e.target.checked ? pick.add(p) : pick.delete(p); draw(); $(`[data-pick="${p}"]`, box).focus({ preventScroll: true }); }
-    if (f) { fee[f] = +e.target.value || 0; draw(); }
+    if (e.target.id === 'pot') { pot = Math.max(0, +e.target.value || 0); draw(); }
   });
+  let proses = false; // satu per satu, supaya nomor invoice tidak kembar
   async function unduh(btn, k) {
+    if (proses) return toast('Tunggu, invoice sebelumnya masih dibuat');
     const rows = rowsOf(k);
     if (!rows.length) return toast('Centang minimal satu kelas', 'err');
     const dobel = rows.filter(r => docOf(r.c, r.cy.k).inv);
     if (dobel.length && !(await confirmDlg(`${dobel.map(r => `${r.c.name} siklus ${r.cy.k}`).join(', ')} sudah pernah dibuatkan invoice. Buat lagi?`, 'Buat lagi', false))) return;
     const x = Object.fromEntries(new FormData($('#hf', box)));
     try { localStorage.setItem('sp_invoice_pref', JSON.stringify({ to: x.to, coach: x.coach, bank: x.bank, number: x.number, holder: x.holder })); } catch { }
-    busy(btn, async () => {
-      if (isAdmin()) await saveSettings({ invoice: { ...(S.settings.invoice || {}), to: x.to, bank: x.bank, number: x.number, holder: x.holder, seq: Math.max(+(S.settings.invoice || {}).seq || 0, +(String(x.no).match(/(\d+)\s*$/) || [])[1] || 0) }, honorFee: fee }).catch(() => { });
-      await pdfHonor(rows, x, fee);
+    if (proses) return; proses = true;
+    await busy(btn, async () => {
+      if (isAdmin()) await saveSettings({ invoice: { ...(S.settings.invoice || {}), to: x.to, bank: x.bank, number: x.number, holder: x.holder, seq: Math.max(+(S.settings.invoice || {}).seq || 0, +(String(x.no).match(/(\d+)\s*$/) || [])[1] || 0) }, potongan: pot }).catch(() => { });
+      await pdfHonor(rows, x);
       for (const r of rows) await markDoc(r.c, r.cy.k, 'inv');
       rows.forEach(r => pick.delete(r.id));
       const no = $('#hf [name=no]', box); no.value = no.value.replace(/(\d+)\s*$/, a => String(+a + 1).padStart(a.trim().length, '0')); // nomor untuk invoice siklus berikutnya
       draw();
-    });
+    }).finally(() => { proses = false; });
   }
 }
 
-async function pdfHonor(rows, x, fee) {
+const jml = (rows, key) => rows.reduce((t, r) => t + r.gs.reduce((a, g) => a + g[key] * g.siswa.length, 0), 0);
+async function pdfHonor(rows, x) {
   const doc = await newPdf(); const W = doc.internal.pageSize.getWidth();
   const total = rows.reduce((t, r) => t + r.sub, 0);
   const from = rows.map(r => r.cy.from).sort()[0], until = rows.map(r => r.cy.until).sort().pop();
@@ -357,23 +365,23 @@ async function pdfHonor(rows, x, fee) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...BLUE); doc.text('PENERIMA TAGIHAN (MANAGEMENT)', 19, y + 7); doc.text('DETAIL PELATIH', 14 + half + 4, y + 7);
   kv(19, y + 14, 'Kepada:', x.to); kv(19, y + 20.5, 'Tanggal:', tgl(x.date).replace(/^\w+, /, '')); kv(19, y + 27, 'Perihal:', subject);
   const usedCat = [...new Set(rows.map(r => r.c.category))];
-  kv(14 + half + 4, y + 14, 'Pelatih:', x.coach); kv(14 + half + 4, y + 20.5, 'Periode:', period); kv(14 + half + 4, y + 27, 'Honor:', usedCat.map(k => `${k} ${rp(fee[k] || 0)}`).join(' · ') + ' /siswa');
+  kv(14 + half + 4, y + 14, 'Pelatih:', x.coach); kv(14 + half + 4, y + 20.5, 'Periode:', period); kv(14 + half + 4, y + 27, 'Honor:', usedCat.length === 1 ? `${usedCat[0]} ${rp(rows[0].f)} /siswa` : 'Lihat rincian per kelas');
   y += 44;
   y = section(doc, y, `1. Rincian Pelaksanaan Kelas ${rows.length === 1 ? rows[0].c.name : `Siklus ${k}`}`);
   y = table(doc, y, ['No', 'Nama Kelas', 'Jumlah Sesi', 'Jumlah Siswa', 'Total Kehadiran', 'Status Siklus'], rows.map((r, i) => [i + 1, String(r.c.name).toLowerCase().includes(String(r.c.category).toLowerCase()) ? r.c.name : `${r.c.category} - ${r.c.name}`, `${r.cy.reps.length} / ${r.cy.per} Sesi`, `${r.studs.length} Siswa`, `${r.hadir} Hadir`, `${r.cy.done ? 'Selesai' : 'Berjalan'} (${r.cy.reps.length}/${r.cy.per}) · Siklus ${r.cy.k}`]), { columnStyles: { 0: { halign: 'center', cellWidth: 10 } } });
-  y = section(doc, y, '2. Rincian Siswa & Perhitungan Fee Pelatih');
-  y = table(doc, y, ['No', 'Nama Kelas', 'Daftar Siswa Terdaftar', 'Jumlah Siswa', 'Fee / Siswa', 'Subtotal'], rows.map((r, i) => [i + 1, r.c.name, r.studs.map(s => s.name).join(', '), r.studs.length, rp(r.f), rp(r.sub)]), { rowPageBreak: 'avoid', columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 1: { cellWidth: 38 }, 3: { halign: 'center', cellWidth: 16 }, 4: { halign: 'right', cellWidth: 24 }, 5: { halign: 'right', fontStyle: 'bold', cellWidth: 27 } } });
+  y = section(doc, y, '2. Rincian Siswa & Perhitungan Honor Pelatih');
+  y = table(doc, y, ['No', 'Nama Kelas', 'Daftar Siswa Terdaftar', 'Siswa', 'Bayaran / Siswa', 'Untuk Mgmt', 'Honor / Siswa', 'Subtotal'], rows.flatMap((r, i) => r.gs.map((g, n) => [n ? '' : i + 1, `${r.c.name}\n${g.res ? 'Penghuni' : 'Non-penghuni'}`, g.siswa.map(s => s.name).join(', '), g.siswa.length, rp(g.bayar), rp(g.pot), rp(g.f), rp(g.f * g.siswa.length)])), { rowPageBreak: 'avoid', columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 1: { cellWidth: 29 }, 3: { halign: 'center', cellWidth: 15 }, 4: { halign: 'right', cellWidth: 23 }, 5: { halign: 'right', cellWidth: 23 }, 6: { halign: 'right', cellWidth: 23 }, 7: { halign: 'right', fontStyle: 'bold', cellWidth: 26 } } });
   // pembayaran + total
-  y = ensure(doc, y, Math.max(50, 36 + rows.length * 5.5));
+  y = ensure(doc, y, Math.max(80, 44 + rows.length * 5.5));
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...BLUE); doc.text('Informasi Pembayaran:', 14, y + 6);
   doc.setFontSize(9); [['Bank', x.bank || '-'], ['No. Rekening', x.number || '-'], ['Atas Nama', x.holder || '-']].forEach(([k, v], i) => { doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUT); doc.text(k + ':', 14, y + 13 + i * 6); doc.setFont('helvetica', 'bold'); doc.setTextColor(k === 'No. Rekening' ? BLUE[0] : INK[0], k === 'No. Rekening' ? BLUE[1] : INK[1], k === 'No. Rekening' ? BLUE[2] : INK[2]); doc.text(v, 40, y + 13 + i * 6); });
-  const tx = 14 + half + 2, th = 16 + rows.length * 5.5 + 14;
+  const tx = 14 + half + 2, th = 41 + rows.length * 5.5;
   doc.setFillColor(...LIGHT); doc.roundedRect(tx, y, half - 2, th, 2, 2, 'F');
   doc.setFontSize(9); rows.forEach((r, i) => { doc.setFont('helvetica', 'normal'); doc.setTextColor(...INK); doc.text(doc.splitTextToSize(`${rows.length === 1 ? 'Subtotal ' : ''}${r.c.name}:`, half - 38)[0], tx + 5, y + 7 + i * 5.5); doc.setFont('helvetica', 'bold'); doc.text(rp(r.sub), tx + half - 8, y + 7 + i * 5.5, { align: 'right' }); });
-  const ty = y + 9 + rows.length * 5.5; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text('TOTAL TAGIHAN:', tx + 5, ty); doc.setFontSize(16); doc.setTextColor(...BLUE); doc.text(rp(total), tx + 5, ty + 8);
-  y += Math.max(th, 34) + 6;
-  y += 6;
-  signs(doc, y, [{ title: 'Yang Mengajukan,', img: coachSig(), name: x.coach, sub: 'Pelatih Utama' }, null]);
+  const by = y + 9 + rows.length * 5.5; doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.3); doc.line(tx + 5, by - 3.5, tx + half - 8, by - 3.5);
+  [['Total bayaran siswa:', rp(jml(rows, 'bayar'))], ['Untuk Management:', '- ' + rp(jml(rows, 'pot'))]].forEach(([a, b], i) => { doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUT); doc.text(a, tx + 5, by + 1.5 + i * 5.5); doc.text(b, tx + half - 8, by + 1.5 + i * 5.5, { align: 'right' }); });
+  const ty = by + 15; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text('TOTAL HONOR PELATIH:', tx + 5, ty); doc.setFontSize(16); doc.setTextColor(...BLUE); doc.text(rp(total), tx + 5, ty + 8);
+  signs(doc, y + 40, [{ title: 'Yang Mengajukan,', img: coachSig(), name: x.coach, sub: 'Pelatih Utama' }, null]);
   footer(doc, `${clubName()} — Invoice ${x.no}`);
   doc.save(`invoice-siklus-${k}-${x.no.replace(/\//g, '-')}.pdf`);
   toast(`Invoice siklus ${k} diunduh`);
