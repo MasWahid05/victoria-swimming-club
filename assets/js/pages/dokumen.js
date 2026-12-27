@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227e';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227e';
-import { cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227e';
-import { newPdf, imgFmt } from '../export.js?v=20261227e';
-import { terbilang } from './finance.js?v=20261227e';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227f';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227f';
+import { cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227f';
+import { newPdf, imgFmt } from '../export.js?v=20261227f';
+import { terbilang } from './finance.js?v=20261227f';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
@@ -96,20 +96,19 @@ function tabSiklus(box, ctx) {
 }
 
 async function pdfSiklus(c, cy, studs, ctx, o) {
-  const doc = await newPdf(); const W = doc.internal.pageSize.getWidth();
+  const [doc, ...logos] = await Promise.all([newPdf(), gambar('assets/img/logo-victoria-swimm.png'), gambar('assets/img/victoria-square.png')]); const W = doc.internal.pageSize.getWidth();
   const hadir = cy.reps.reduce((t, r) => t + (r.presentIds || r.present || []).length, 0);
   // sampul
-  const nm = c.name.toUpperCase(); doc.setFillColor(...BLUE); doc.rect(0, 0, W, 50, 'F'); doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.text(['LAPORAN TANDA SELESAI', nm.startsWith('KELAS') ? nm : 'KELAS ' + nm], 18, 21); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(clubName(), 18, 39.5); doc.text(`Siklus ${cy.k} · ${cy.reps.length} laporan · ${tglP(cy.from)} – ${tglP(cy.until)}`, 18, 45.5);
-  let y = section(doc, 64, 'Ringkasan');
+  const nm = c.name.toUpperCase();
+  let y = section(doc, band(doc, ['LAPORAN TANDA SELESAI', nm.startsWith('KELAS') ? nm : 'KELAS ' + nm], `SIKLUS KE-${cy.k}`, `${clubName()} · ${cy.reps.length} sesi · ${tglP(cy.from)} – ${tglP(cy.until)}`, logos) + 4, 'Ringkasan');
   [['Total Laporan:', `${cy.reps.length} sesi`], ['Total Kehadiran Tercatat:', `${hadir} siswa-hadir`], ['Total Siswa Trial:', `${cy.reps.filter(r => r.trial).length} siswa`], ['Tanggal Dibuat:', tglP(ymd())]].forEach(([k, v]) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...MUT); doc.text(k, 14, y + 1); doc.setFont('helvetica', 'bold'); doc.setTextColor(...INK); doc.text(v, 64, y + 1); y += 7; });
   y = section(doc, y + 8, 'Rekap Siklus per Kelas');
   const rekap = ctx.classes.map(k => ({ k, x: k.id === c.id ? cy : cyclesOf(k, ctx.reports).pop() })).filter(r => r.x && (r.k.id === c.id || r.k.status !== 'Selesai'));
   y = table(doc, y, ['Nama Kelas', 'Siklus', 'Sesi', 'Sisa', 'Status'], rekap.map(({ k, x }) => [k.name, `Ke-${x.k}`, `${x.reps.length}/${x.per}`, Math.max(0, x.per - x.reps.length), x.done ? 'Selesai/Perpanjangan' : 'Berjalan']), { didParseCell: q => { if (q.section === 'body' && q.column.index === 4) { q.cell.styles.fontStyle = 'bold'; q.cell.styles.textColor = q.cell.raw === 'Berjalan' ? OK : [245, 158, 11]; } } });
-  // satu halaman per pertemuan, terbaru lebih dulu (seperti contoh)
-  cy.reps.map((r, i) => [r, i]).reverse().forEach(([r, i]) => {
+  // satu halaman per pertemuan, urut dari sesi 1 sampai sesi terakhir
+  cy.reps.forEach((r, i) => {
     doc.addPage();
-    let yy = band(doc, 'LAPORAN HARIAN KELAS', clubName(), tglP(r.date));
+    let yy = band(doc, ['LAPORAN HARIAN KELAS'], `SIKLUS KE-${cy.k} · SESI ${i + 1} DARI ${cy.per}`, `${clubName()} · ${tglP(r.date)}`, logos);
     yy = infoBox(doc, yy, [['Kelas', c.name], ['Tanggal', tgl(r.date)], ['Pelatih', r.author || o.coach], ['Siklus', `Ke-${cy.k} (${i + 1}/${cy.per} sesi)`]]);
     yy = section(doc, yy, 'A. Materi Latihan');
     doc.setFontSize(10); doc.setTextColor(...INK); doc.setFont('helvetica', 'normal');
@@ -126,7 +125,7 @@ async function pdfSiklus(c, cy, studs, ctx, o) {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...OK); doc.text(`Hadir: ${nH}`, 18, yy); doc.setTextColor(...BAD); doc.text(`Tidak Hadir: ${rows.length - nH}`, 60, yy); yy += 4;
     yy = table(doc, yy, ['No', 'Nama Siswa', 'Status'], rows.map((x, k) => [k + 1, x[0], ST_LABEL[x[1]] || x[1]]).concat(r.trial ? [['', r.trial, 'Trial']] : []), { didParseCell: d => { if (d.section === 'body' && d.column.index === 2) d.cell.styles.textColor = d.cell.raw === 'Hadir' ? OK : d.cell.raw === 'Trial' ? BLUE : BAD; } });
     yy = section(doc, yy, 'C. Foto Kegiatan');
-    yy = photos(doc, yy, r.photos || [], 4, 54);
+    yy = photos(doc, yy, r.photos || [], 4, 44);
     signs(doc, yy, [{ title: 'Pelatih Renang Victoria Square', img: coachSig(), name: r.author || o.coach }, { title: 'Management Victoria Square', img: mgmt().management, name: o.mgmtName }]);
   });
   footer(doc, `${clubName()} - Laporan Harian Terkumpul - Dibuat ${tglP(ymd())}`);
@@ -429,13 +428,20 @@ async function pdfIuran(rows, month) {
 }
 
 // ================= alat bantu PDF =================
-function band(doc, title, left, right) {
-  const W = doc.internal.pageSize.getWidth();
-  doc.setFillColor(...BLUE); doc.rect(0, 0, W, 30, 'F');
-  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text(title, 14, 15);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(String(left || ''), 14, 23); if (right) doc.text(String(right), W - 14, 23, { align: 'right' });
+// kepala biru: judul, keterangan siklus, dan dua logo di panel putih sebelah kanan
+function band(doc, titles, siklus, sub, [logoL, logoR] = []) {
+  const W = doc.internal.pageSize.getWidth(), PW = 58, PH = 22, TW = W - 28 - PW - 5;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(17); const ln = titles.flatMap(t => doc.splitTextToSize(t, TW));
+  const h = Math.max(36, 25 + ln.length * 7.5);
+  doc.setFillColor(...BLUE); doc.rect(0, 0, W, h, 'F'); doc.setTextColor(255, 255, 255); doc.text(ln, 14, 14, { lineHeightFactor: 1.25 });
+  let y = 14 + ln.length * 7.5; doc.setFontSize(12); doc.text(siklus, 14, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(doc.splitTextToSize(sub, TW)[0], 14, y + 6.5);
+  if (logoL || logoR) {
+    const x = W - 14 - PW, py = (h - PH) / 2; doc.setFillColor(255, 255, 255); doc.roundedRect(x, py, PW, PH, 2.5, 2.5, 'F');
+    if (logoL) doc.addImage(logoL, 'PNG', x + 3, py + 2.6, 22.9, 16.8); if (logoR) doc.addImage(logoR, 'PNG', x + 28.5, py + 3.3, 26.3, 15.4);
+  }
   doc.setTextColor(...INK);
-  return 38;
+  return h + 8;
 }
 function infoBox(doc, y, pairs) {
   const W = doc.internal.pageSize.getWidth(); const half = (W - 28) / 2; const rowsN = Math.ceil(pairs.length / 2); const h = rowsN * 7.5 + 6;
@@ -458,15 +464,15 @@ function table(doc, y, head, body, opt = {}) {
 function photos(doc, y, ps, max, reserve = 0) {
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   const list_ = ps.slice(0, max); if (!list_.length) { doc.setFontSize(9); doc.setTextColor(...MUT); doc.setFont('helvetica', 'italic'); doc.text('Tidak ada foto pada sesi ini.', 14, y); return y + 8; }
-  const gap = 5; let w = (W - 28 - gap) / 2, h = w * 0.68;
+  const gap = 5; let kol = 2, w = (W - 28 - gap) / 2, h = w * 0.68;
   // perkecil foto agar tanda tangan tetap di halaman yang sama (minimal tinggi 32 mm)
-  if (reserve) { const rows = Math.ceil(list_.length / 2), avail = H - 18 - reserve - y; if (rows * (h + gap) > avail) { const h2 = avail / rows - gap; if (h2 >= 32) { h = h2; w = h / 0.68; } } }
-  const x0 = 14 + ((W - 28) - (w * 2 + gap)) / 2;
+  if (reserve) { const rows = Math.ceil(list_.length / 2), avail = H - 18 - reserve - y; if (rows * (h + gap) > avail) { const h2 = avail / rows - gap; if (h2 >= 32) { h = h2; w = h / 0.68; } else if (list_.length > 2) { kol = list_.length; w = Math.min(60, (W - 28 - gap * (kol - 1)) / kol); h = w * 0.68; } } }
+  const x0 = 14 + ((W - 28) - (w * kol + gap * (kol - 1))) / 2;
   list_.forEach((p, k) => {
-    if (k % 2 === 0) y = ensure(doc, y, h + 4);
-    const x = x0 + (k % 2) * (w + gap);
+    if (k % kol === 0) y = ensure(doc, y, h + 4);
+    const x = x0 + (k % kol) * (w + gap);
     try { const pr = doc.getImageProperties(p); const r = Math.min(w / pr.width, h / pr.height); const iw = pr.width * r, ih = pr.height * r; doc.setFillColor(241, 245, 249); doc.rect(x, y, w, h, 'F'); doc.addImage(p, imgFmt(p), x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); } catch { }
-    if (k % 2 === 1 || k === list_.length - 1) y += h + gap;
+    if (k % kol === kol - 1 || k === list_.length - 1) y += h + gap;
   });
   return y + 2;
 }
