@@ -1,7 +1,7 @@
-import { S, list, add, update, remove, saveSettings, isAdmin } from '../data.js?v=20261227f';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, uid } from '../ui.js?v=20261227f';
-import { byOrder, susunGaya, perBagian, isGaya, starOf } from '../logic.js?v=20261227f';
-import { syncLanding } from './kelasboard.js?v=20261227f';
+import { S, list, add, update, remove, saveSettings, isAdmin } from '../data.js?v=20261227g';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, uid } from '../ui.js?v=20261227g';
+import { byOrder, susunGaya, perBagian, isGaya, starOf } from '../logic.js?v=20261227g';
+import { syncLanding } from './kelasboard.js?v=20261227g';
 
 export default async function render(root) {
   const [levels, students] = await Promise.all([list('levels'), list('students')]);

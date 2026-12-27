@@ -1,9 +1,9 @@
 // ABSEN PERTEMUAN — tiap latihan cukup absen + foto. Materi & bintang diisi sekali per siklus di evaluasi.js
-import { S, list, get, add, set, update } from '../data.js?v=20261227f';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261227f';
-import { cycleState, sortName } from '../logic.js?v=20261227f';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227f';
-import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227f';
+import { S, list, get, add, set, update } from '../data.js?v=20261227g';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261227g';
+import { cycleState, sortName } from '../logic.js?v=20261227g';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227g';
+import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227g';
 
 export const reportText = r => {
   const L = [`*LAPORAN LATIHAN — ${String(S.settings.name || '').toUpperCase()}*`, `${r.className} · ${r.label || tgl(r.date)}`, '', `*Kehadiran (${(r.present || []).length} siswa)*`];
@@ -21,10 +21,12 @@ export default async function render(root, [classId, dateParam]) {
   if (!c) { root.innerHTML = empty('Kelas tidak ditemukan', 'calendar-x'); return; }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dateParam || '') ? dateParam : ymd();
   const [all, attDoc, reps] = await Promise.all([
-    list('students', [['classId', '==', classId]]),
+    list('students'),
     get('attendance', `${classId}_${date}`).catch(() => null), list('reports', [['classId', '==', classId]])
   ]);
-  const studs = all.filter(s => (s.status || 'Aktif') === 'Aktif').sort(sortName);
+  // anggota kelas + siswa yang sudah tercatat di absen tanggal ini (walau sekarang sudah keluar/pindah)
+  const tercatat = (attDoc && attDoc.records) || {};
+  const studs = all.filter(s => tercatat[s.id] || (s.classId === classId && (s.status || 'Aktif') === 'Aktif')).sort(sortName);
   const old = reps.find(r => r.date === date);
   // hanya tanggal pertemuan yang ditetapkan di Jadwal yang bisa diisi
   const st = cycleState(c, reps);

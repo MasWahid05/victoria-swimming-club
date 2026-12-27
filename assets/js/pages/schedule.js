@@ -1,9 +1,9 @@
-import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227f';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227f';
-import { cycleState, cyclesOf, byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227f';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227f';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227f';
-import { board, syncSoon } from './kelasboard.js?v=20261227f';
+import { S, list, get, add, set, update, remove, isAdmin } from '../data.js?v=20261227g';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261227g';
+import { cycleState, cyclesOf, byOrder, genSessions, timeSort, sortName, ST, namaSesi } from '../logic.js?v=20261227g';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261227g';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227g';
+import { board, syncSoon } from './kelasboard.js?v=20261227g';
 
 export default async function render(root, parts = []) {
   const [classes, students, levels, reports] = await Promise.all([list('classes'), list('students'), list('levels'), list('reports')]);
