@@ -1,9 +1,9 @@
 // RAPORT ORANG TUA — raport perkembangan anak per siklus: lihat di layar + unduh PDF.
 // Hanya membaca data yang memang boleh dibaca akun orang tua (anaknya sendiri & kelas anaknya).
-import { S, list, get } from '../data.js?v=20261227r';
-import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, bar, stars } from '../ui.js?v=20261227r';
-import { namaPelatih, perBagian, starOf, cyclesOf } from '../logic.js?v=20261227r';
-import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261227r';
+import { S, list, get } from '../data.js?v=20261227s';
+import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, bar, stars } from '../ui.js?v=20261227s';
+import { namaPelatih, perBagian, starOf, cyclesOf } from '../logic.js?v=20261227s';
+import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261227s';
 
 const TONE = { H: 'ok', S: 'warn', I: 'warn', A: 'bad' };
 

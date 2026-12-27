@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227r';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227r';
-import { timeSort, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227r';
-import { newPdf, imgFmt } from '../export.js?v=20261227r';
-import { terbilang } from './finance.js?v=20261227r';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227s';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227s';
+import { timeSort, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227s';
+import { newPdf, imgFmt } from '../export.js?v=20261227s';
+import { terbilang } from './finance.js?v=20261227s';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const POTONGAN = 100000; // honor pelatih per siswa = tarif PENGHUNI − potongan, sama untuk semua siswa; selisih tarif non-penghuni masuk Management
@@ -347,19 +347,25 @@ function tabHonor(box, ctx, k0) {
 }
 
 const jml = (rows, key) => rows.reduce((t, r) => t + r.gs.reduce((a, g) => a + g[key] * g.siswa.length, 0), 0);
+// kop invoice: dua logo di kiri-kanan, judul di tengah (sama dengan raport)
+function kopInvoice(doc, judul, no, [logoL, logoR]) {
+  const W = doc.internal.pageSize.getWidth(), m = W / 2;
+  if (logoL) doc.addImage(logoL, 'PNG', 14, 9, 28.5, 20.9); if (logoR) doc.addImage(logoR, 'PNG', W - 14 - 34, 9.5, 34, 19.9);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...BLUE); doc.text(clubName().toUpperCase(), m, 14, { align: 'center' });
+  doc.setFontSize(16); doc.setTextColor(...INK); doc.text(judul, m, 21.5, { align: 'center' });
+  doc.setFontSize(10); doc.setTextColor(...BLUE); doc.text(no, m, 28, { align: 'center' });
+  doc.setDrawColor(...BLUE); doc.setLineWidth(0.6); doc.line(14, 33, W - 14, 33);
+}
 async function pdfHonor(rows, x) {
-  const doc = await newPdf(); const W = doc.internal.pageSize.getWidth();
+  const [doc, ...logos] = await Promise.all([newPdf(), gambar('assets/img/logo-victoria-swimm.png'), gambar('assets/img/victoria-square.png')]); const W = doc.internal.pageSize.getWidth();
   const total = rows.reduce((t, r) => t + r.sub, 0);
   const from = rows.map(r => r.cy.from).sort()[0], until = rows.map(r => r.cy.until).sort().pop();
   const period = periode({ from, until });
   const k = rows[0].k, subject = x.subject || (rows.length === 1 ? `Honor Pelatih Kelas ${rows[0].c.name}` : `Honor Pelatih Siklus ${k} (${rows.length} Kelas)`);
   // kepala
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...BLUE); doc.text(clubName().toUpperCase(), 14, 20);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text('Laporan & Tagihan Honor Pelatih Renang', 14, 26);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(...INK); doc.text('INVOICE', W - 14, 20, { align: 'right' });
-  doc.setFontSize(10); doc.setTextColor(...BLUE); doc.text(x.no, W - 14, 26, { align: 'right' });
+  kopInvoice(doc, 'INVOICE HONOR PELATIH', x.no, logos);
   // kotak penerima & pelatih
-  let y = 34; const bw = W - 28, half = bw / 2;
+  let y = 38; const bw = W - 28, half = bw / 2;
   doc.setFillColor(...LIGHT); doc.roundedRect(14, y, bw, 34, 2, 2, 'F');
   const kv = (cx, yy, k, v) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text(k, cx, yy); doc.setFont('helvetica', 'bold'); doc.setTextColor(...INK); doc.text(doc.splitTextToSize(String(v), half - 30)[0], cx + 22, yy); };
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...BLUE); doc.text('PENERIMA TAGIHAN (MANAGEMENT)', 19, y + 7); doc.text('DETAIL PELATIH', 14 + half + 4, y + 7);
@@ -368,11 +374,11 @@ async function pdfHonor(rows, x) {
   kv(14 + half + 4, y + 14, 'Pelatih:', x.coach); kv(14 + half + 4, y + 20.5, 'Periode:', period); kv(14 + half + 4, y + 27, 'Honor:', usedCat.length === 1 ? `${usedCat[0]} ${rp(rows[0].f)} /siswa` : 'Lihat rincian per kelas');
   y += 44;
   y = section(doc, y, `1. Rincian Pelaksanaan Kelas ${rows.length === 1 ? rows[0].c.name : `Siklus ${k}`}`);
-  y = table(doc, y, ['No', 'Nama Kelas', 'Jumlah Sesi', 'Jumlah Siswa', 'Total Kehadiran', 'Status Siklus'], rows.map((r, i) => [i + 1, String(r.c.name).toLowerCase().includes(String(r.c.category).toLowerCase()) ? r.c.name : `${r.c.category} - ${r.c.name}`, `${r.cy.reps.length} / ${r.cy.per} Sesi`, `${r.studs.length} Siswa`, `${r.hadir} Hadir`, `${r.cy.done ? 'Selesai' : 'Berjalan'} (${r.cy.reps.length}/${r.cy.per}) · Siklus ${r.cy.k}`]), { columnStyles: { 0: { halign: 'center', cellWidth: 10 } } });
+  y = table(doc, y, ['No', 'Nama Kelas', 'Jumlah Sesi', 'Jumlah Siswa', 'Total Kehadiran', 'Status Siklus'], rows.map((r, i) => [i + 1, String(r.c.name).toLowerCase().includes(String(r.c.category).toLowerCase()) ? r.c.name : `${r.c.category} - ${r.c.name}`, `${r.cy.reps.length} / ${r.cy.per} Sesi`, `${r.studs.length} Siswa`, `${r.hadir} Hadir`, `${r.cy.done ? 'Selesai' : 'Berjalan'} (${r.cy.reps.length}/${r.cy.per}) · Siklus ${r.cy.k}`]), { rapat: true, columnStyles: { 0: { halign: 'center', cellWidth: 10 } } });
   y = section(doc, y, '2. Rincian Siswa & Perhitungan Honor Pelatih');
-  y = table(doc, y, ['No', 'Nama Kelas', 'Daftar Siswa Terdaftar', 'Siswa', 'Bayaran / Siswa', 'Untuk Mgmt', 'Honor / Siswa', 'Subtotal'], rows.flatMap((r, i) => r.gs.map((g, n) => [n ? '' : i + 1, `${r.c.name}\n${g.res ? 'Penghuni' : 'Non-penghuni'}`, g.siswa.map(s => s.name).join(', '), g.siswa.length, rp(g.bayar), rp(g.pot), rp(g.f), rp(g.f * g.siswa.length)])), { rowPageBreak: 'avoid', columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 1: { cellWidth: 29 }, 3: { halign: 'center', cellWidth: 15 }, 4: { halign: 'right', cellWidth: 23 }, 5: { halign: 'right', cellWidth: 23 }, 6: { halign: 'right', cellWidth: 23 }, 7: { halign: 'right', fontStyle: 'bold', cellWidth: 26 } } });
+  y = table(doc, y, ['No', 'Nama Kelas', 'Daftar Siswa Terdaftar', 'Siswa', 'Bayaran / Siswa', 'Untuk Mgmt', 'Honor / Siswa', 'Subtotal'], rows.flatMap((r, i) => r.gs.map((g, n) => [n ? '' : i + 1, `${r.c.name}\n${g.res ? 'Penghuni' : 'Non-penghuni'}`, g.siswa.map(s => s.name).join(', '), g.siswa.length, rp(g.bayar), rp(g.pot), rp(g.f), rp(g.f * g.siswa.length)])), { rapat: true, rowPageBreak: 'avoid', columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 1: { cellWidth: 29 }, 3: { halign: 'center', cellWidth: 15 }, 4: { halign: 'right', cellWidth: 23 }, 5: { halign: 'right', cellWidth: 23 }, 6: { halign: 'right', cellWidth: 23 }, 7: { halign: 'right', fontStyle: 'bold', cellWidth: 26 } } });
   // pembayaran + total
-  y = ensure(doc, y, Math.max(80, 44 + rows.length * 5.5));
+  y = ensure(doc, y, Math.max(76, 44 + rows.length * 5.5));
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...BLUE); doc.text('Informasi Pembayaran:', 14, y + 6);
   doc.setFontSize(9); [['Bank', x.bank || '-'], ['No. Rekening', x.number || '-'], ['Atas Nama', x.holder || '-']].forEach(([k, v], i) => { doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUT); doc.text(k + ':', 14, y + 13 + i * 6); doc.setFont('helvetica', 'bold'); doc.setTextColor(k === 'No. Rekening' ? BLUE[0] : INK[0], k === 'No. Rekening' ? BLUE[1] : INK[1], k === 'No. Rekening' ? BLUE[2] : INK[2]); doc.text(v, 40, y + 13 + i * 6); });
   const tx = 14 + half + 2, th = 41 + rows.length * 5.5;
@@ -415,16 +421,13 @@ const iuranWa = (s, t, month, c, p) => {
 };
 
 async function pdfIuran(rows, month) {
-  const doc = await newPdf(); const W = doc.internal.pageSize.getWidth(); const b = S.settings.bank || {};
+  const [doc, ...logos] = await Promise.all([newPdf(), gambar('assets/img/logo-victoria-swimm.png'), gambar('assets/img/victoria-square.png')]); const W = doc.internal.pageSize.getWidth(); const b = S.settings.bank || {};
   rows.forEach(({ s, p, t, c }, idx) => {
     if (idx) doc.addPage();
     const amount = p ? +p.amount : t;
     const no = `INV/SPP/${month.replace('-', '')}/${s.id.slice(-5).toUpperCase()}`;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...BLUE); doc.text(clubName().toUpperCase(), 14, 20);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text('Tagihan Iuran Les Renang', 14, 26);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(...INK); doc.text('INVOICE', W - 14, 20, { align: 'right' });
-    doc.setFontSize(10); doc.setTextColor(...BLUE); doc.text(no, W - 14, 26, { align: 'right' });
-    let y = infoBox(doc, 34, [['Kepada', `Orang tua / wali ${s.parentName || ''}`.trim()], ['Tanggal', tgl(ymd()).replace(/^\w+, /, '')], ['Nama Siswa', s.name], ['Periode', bulan(month)], ['Kelas', c ? `${c.name} · ${DAYS[c.day]} ${c.start}` : (s.category || '-')], ['Status hunian', residentLabel(s)]]);
+    kopInvoice(doc, 'INVOICE IURAN LES RENANG', no, logos);
+    let y = infoBox(doc, 38, [['Kepada', `Orang tua / wali ${s.parentName || ''}`.trim()], ['Tanggal', tgl(ymd()).replace(/^\w+, /, '')], ['Nama Siswa', s.name], ['Periode', bulan(month)], ['Kelas', c ? `${c.name} · ${DAYS[c.day]} ${c.start}` : (s.category || '-')], ['Status hunian', residentLabel(s)]]);
     y = section(doc, y, 'Rincian Tagihan');
     y = table(doc, y, ['No', 'Keterangan', 'Periode', 'Jumlah'], [[1, `Iuran les renang kelas ${s.category || '-'} (${residentLabel(s).toLowerCase()}) — 4x pertemuan @60 menit`, bulan(month), rp(amount)], [{ content: 'TOTAL', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } }, { content: rp(amount), styles: { fontStyle: 'bold' } }]], { columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 3: { halign: 'right', cellWidth: 34 } } });
     doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text(doc.splitTextToSize(`Terbilang: ${terbilang(amount)} rupiah`, W - 28), 14, y - 1); y += 8;
@@ -471,7 +474,7 @@ function section(doc, y, title) {
   return y + 8;
 }
 function table(doc, y, head, body, opt = {}) {
-  doc.autoTable({ startY: y, head: [head], body, theme: 'plain', styles: { fontSize: 9, cellPadding: 2.4, font: 'helvetica', textColor: INK, lineColor: [226, 232, 240], lineWidth: { bottom: 0.2 } }, headStyles: { fillColor: BLUE, textColor: 255, fontStyle: 'bold' }, alternateRowStyles: { fillColor: [246, 249, 252] }, margin: { left: 14, right: 14, top: 20 }, ...opt });
+  doc.autoTable({ startY: y, head: [head], body, theme: 'plain', styles: { fontSize: opt.rapat ? 8.5 : 9, cellPadding: opt.rapat ? 1.7 : 2.4, font: 'helvetica', textColor: INK, lineColor: [226, 232, 240], lineWidth: { bottom: 0.2 } }, headStyles: { fillColor: BLUE, textColor: 255, fontStyle: 'bold' }, alternateRowStyles: { fillColor: [246, 249, 252] }, margin: { left: 14, right: 14, top: 20 }, ...opt });
   return doc.lastAutoTable.finalY + 8;
 }
 function photos(doc, y, ps, max, reserve = 0) {
