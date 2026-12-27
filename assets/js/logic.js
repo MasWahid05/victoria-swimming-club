@@ -1,6 +1,6 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261227o';
-import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227o';
+import { ymd, uid } from './ui.js?v=20261227p';
+import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227p';
 export { susunGaya, perBagian };
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -200,6 +200,22 @@ export function cycleState(c, reports) {
     // siklus lengkap paling lama yang laporan/invoicenya belum dibuat
     wait: cys.find(x => x.done && !(docOf(c, x.k).lap && docOf(c, x.k).inv)) || null };
 }
+// ---------- peserta siklus ----------
+// classes.libur = { s<k>: [idSiswa] } libur di siklus itu saja; classes.keluar = { idSiswa: k } tidak lanjut mulai siklus k.
+// Kalau status siswanya diaktifkan lagi, catatan keluar tidak berlaku.
+export function posisiSiklus(c, s, k) {
+  const aktif = (s.status || 'Aktif') === 'Aktif', mulai = (c.keluar || {})[s.id];
+  if (!aktif && (!mulai || k >= mulai)) return 'keluar';
+  return ((c.libur || {})['s' + k] || []).includes(s.id) ? 'libur' : 'ikut';
+}
+export const pesertaSiklus = (c, k, students) => students.filter(s => s.classId === c.id && posisiSiklus(c, s, k) === 'ikut');
+// ditagih pada bulan itu? Libur/berhenti di semua siklus kelasnya pada bulan tsb → tidak ditagih
+export function ditagih(s, c, month) {
+  const aktif = (s.status || 'Aktif') === 'Aktif'; if (!c) return aktif;
+  const ks = Object.entries(c.siklus || {}).filter(([, d]) => d.some(x => x.startsWith(month))).map(([k]) => +k);
+  return ks.length ? ks.some(k => posisiSiklus(c, s, k) === 'ikut') : aktif;
+}
+
 // ganti tanggal satu pertemuan di siklusnya; ikut = pertemuan sesudahnya (yang belum diisi) ikut bergeser
 export function geserPertemuan(st, slot, baru, ikut) {
   const cy = st.cys.find(x => x.k === slot.k), beda = Math.round((new Date(baru + 'T00:00:00') - new Date(slot.date + 'T00:00:00')) / 864e5);

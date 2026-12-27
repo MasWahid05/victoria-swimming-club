@@ -1,7 +1,7 @@
-import { S, list, add, update, remove } from '../data.js?v=20261227o';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, fd, modal, confirmDlg, rp, ym, ymd, tglS, bulan, MONTHS, waLink, avatar, bar } from '../ui.js?v=20261227o';
-import { sortName, tariffOf, residentLabel } from '../logic.js?v=20261227o';
-import { newPdf, pdfHead, pdfTable, savePdf, toExcel, pdfSign } from '../export.js?v=20261227o';
+import { S, list, add, update, remove } from '../data.js?v=20261227p';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, fd, modal, confirmDlg, rp, ym, ymd, tglS, bulan, MONTHS, waLink, avatar, bar } from '../ui.js?v=20261227p';
+import { sortName, tariffOf, residentLabel, ditagih } from '../logic.js?v=20261227p';
+import { newPdf, pdfHead, pdfTable, savePdf, toExcel, pdfSign } from '../export.js?v=20261227p';
 
 // KEUANGAN — satu daftar tagihan per bulan. Ketuk "Lunas", selesai.
 export default async function render(root) {
@@ -12,7 +12,7 @@ export default async function render(root) {
   const draw = () => {
     const mp = pays.filter(p => (p.month || String(p.date).slice(0, 7)) === month);
     const paidOf = sid => mp.find(p => p.studentId === sid && p.status === 'Lunas');
-    const roster = students.filter(s => (s.status || 'Aktif') === 'Aktif' || mp.some(p => p.studentId === s.id));
+    const roster = students.filter(s => ditagih(s, classes.find(c => c.id === s.classId), month) || mp.some(p => p.studentId === s.id));
     const rows = roster.map(s => ({ s, p: paidOf(s.id), t: tariffOf(s, S.settings) })).sort((a, b) => (!!a.p - !!b.p) || sortName(a.s, b.s));
     const got = mp.filter(p => p.status === 'Lunas').reduce((a, p) => a + (+p.amount || 0), 0);
     const owe = rows.filter(r => !r.p).reduce((a, r) => a + r.t, 0);

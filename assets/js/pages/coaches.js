@@ -1,5 +1,5 @@
-import { S, list, set, update, remove, ROLE_LABEL } from '../data.js?v=20261227o';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, avatar, sel, confirmDlg, waLink, tglS } from '../ui.js?v=20261227o';
+import { S, list, set, update, remove, ROLE_LABEL } from '../data.js?v=20261227p';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, avatar, sel, confirmDlg, waLink, tglS } from '../ui.js?v=20261227p';
 
 export default async function (root) {
   root.innerHTML = pageHead('Pelatih & Pengguna', 'Undang pelatih dan atur peran setiap akun') + '<div id="team"></div>';

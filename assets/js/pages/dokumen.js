@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227o';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227o';
-import { namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227o';
-import { newPdf, imgFmt } from '../export.js?v=20261227o';
-import { terbilang } from './finance.js?v=20261227o';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227p';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227p';
+import { pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227p';
+import { newPdf, imgFmt } from '../export.js?v=20261227p';
+import { terbilang } from './finance.js?v=20261227p';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
@@ -22,7 +22,7 @@ export function cycleStudents(c, cy, att, students) {
   const ids = new Set();
   cy.reps.forEach(r => { (r.presentIds || []).forEach(i => ids.add(i)); const a = att.find(x => x.classId === c.id && x.date === r.date); if (a) Object.keys(a.records || {}).forEach(i => ids.add(i)); });
   const got = students.filter(s => ids.has(s.id));
-  return (got.length ? got : students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif')).sort(sortName);
+  return (got.length ? got : pesertaSiklus(c, cy.k, students)).sort(sortName);
 }
 const cycleAt = (s, date) => { if (!s.cycle) return 0; const a = new Date(s.cycleAt || date), b = new Date(date); return Math.max(1, +s.cycle + (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0)); };
 
@@ -385,7 +385,7 @@ async function tabIuran(box, ctx) {
   const draw = () => {
     const mp = pays.filter(p => (p.month || String(p.date).slice(0, 7)) === month);
     const paid = sid => mp.find(p => p.studentId === sid && p.status === 'Lunas');
-    const rows = ctx.students.filter(s => (s.status || 'Aktif') === 'Aktif').sort(sortName).map(s => ({ s, p: paid(s.id), t: tariffOf(s, S.settings), c: ctx.classes.find(c => c.id === s.classId) }));
+    const rows = ctx.students.filter(s => paid(s.id) || ditagih(s, ctx.classes.find(c => c.id === s.classId), month)).sort(sortName).map(s => ({ s, p: paid(s.id), t: tariffOf(s, S.settings), c: ctx.classes.find(c => c.id === s.classId) }));
     const unpaid = rows.filter(r => !r.p);
     box.innerHTML = `<div class="card form grid2"><label class="f"><span>Bulan tagihan</span><input type="month" id="im" value="${month}"></label><div class="f"><span>&nbsp;</span><button class="btn pri" id="ia" ${unpaid.length ? '' : 'disabled'}>${ic('file-down')} PDF semua yang belum bayar (${unpaid.length})</button></div></div>
       <p class="muted small">Nominal mengikuti tarif di Pengaturan (kelas × penghuni / non-penghuni). Status Lunas diambil dari menu Keuangan.</p>

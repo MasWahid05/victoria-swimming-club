@@ -444,3 +444,5 @@ button.comp:hover{background:var(--line-2)}
 }
 .cyc.pilih .tbp{flex:0 0 38px;background:none;border:1.5px dashed var(--line);color:var(--pri)}.cyc.pilih .tbp:hover{border-color:var(--pri)}
 @media(max-width:600px){.sik .cyc.pilih button:not(.tbp){flex-basis:54px}}
+.ps-row{display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-top:1px solid var(--line-2)}.ps-row:first-child{border-top:0}.ps-row .nm{flex:1;min-width:0;font-weight:600;line-height:1.25}.ps-row select{width:auto;max-width:150px;min-height:44px}
+.sik-nm .lnk2{padding:.2rem 0;font-size:.82rem}

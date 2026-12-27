@@ -1,14 +1,16 @@
 // JADWAL → TAB SIKLUS: pilih satu siklus, lalu masukkan sendiri kelas yang ikut beserta tanggal pertemuannya.
 // Disimpan di classes.siklus = { '3': ['2026-11-29', …] }.
-import { list, update, isAdmin } from '../data.js?v=20261227o';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261227o';
-import { cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227o';
-import { tambahPertemuan, cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261227o';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227o';
-import { classForm, memberModal } from './schedule.js?v=20261227o';
-import sesi from './sesi.js?v=20261227o';
-import evaluasi from './evaluasi.js?v=20261227o';
-import { unduhDokumen } from './dokumen.js?v=20261227o';
+import { list, sekaligus, isAdmin } from '../data.js?v=20261227p';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261227p';
+import { pesertaSiklus, posisiSiklus, cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227p';
+import { tambahPertemuan, cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261227p';
+import { aturPeserta, barisPeserta, bacaPeserta, tulisPeserta } from './peserta.js?v=20261227p';
+import { syncSoon } from './kelasboard.js?v=20261227p';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227p';
+import { classForm, memberModal } from './schedule.js?v=20261227p';
+import sesi from './sesi.js?v=20261227p';
+import evaluasi from './evaluasi.js?v=20261227p';
+import { unduhDokumen } from './dokumen.js?v=20261227p';
 
 export const tabsJadwal = on => `<div class="tabs" role="tablist">${[['siklus', 'Tabel Siklus', 'refresh-cw'], ['kelas', 'Detail Kelas', 'calendar-days']].map(([k, l, i]) => `<a role="tab" href="#/schedule/${k}" class="${on === k ? 'on' : ''}" aria-selected="${on === k}">${ic(i)} ${l}</a>`).join('')}</div>`;
 
@@ -19,7 +21,7 @@ export async function tabSiklus(root, [, k0, cid0, isi0]) {
   const panel = document.createElement('div'); panel.className = 'sik-isi';
   const muat = async () => {
     let reports; [classes, students, reports, levels] = await Promise.all([list('classes'), list('students'), list('reports'), list('levels')]);
-    rows = [...classes].sort(timeSort).map(c => ({ c, st: cycleState(c, reports), n: students.filter(s => s.classId === c.id && (s.status || 'Aktif') === 'Aktif').length }));
+    rows = [...classes].sort(timeSort).map(c => ({ c, st: cycleState(c, reports) }));
     if (!k) try { k = +sessionStorage.getItem('sp_siklus') || 0; } catch { } // kembali ke siklus yang terakhir dibuka
     if (!k) k = Math.max(1, ...rows.filter(x => x.st.run).map(x => x.st.run.k), rows.some(x => x.st.run) ? 1 : Math.max(1, ...rows.flatMap(x => x.st.cys.map(y => y.k))));
   };
@@ -28,9 +30,9 @@ export async function tabSiklus(root, [, k0, cid0, isi0]) {
   const luar = () => rows.filter(x => !siklusnya(x) && x.c.status !== 'Selesai');
 
   const baris = x => {
-    const { c, st, n } = x, y = siklusnya(x), nx = y.slots.find(t => !t.r), on = kini && kini.cid === c.id;
+    const { c, st } = x, y = siklusnya(x), n = pesertaSiklus(c, k, students).length, off = students.filter(s => s.classId === c.id && posisiSiklus(c, s, k) === 'libur').length, nx = y.slots.find(t => !t.r), on = kini && kini.cid === c.id;
     return `<div class="sik-row ${on ? 'on' : ''}" data-row="${c.id}">
-      <div class="sik-nm"><b>${esc(c.name)}</b><small>${DAYS[c.day]} ${esc(c.start)} · ${n} siswa</small></div>
+      <div class="sik-nm"><b>${esc(c.name)}</b><small>${DAYS[c.day]} ${esc(c.start)}</small> <button type="button" class="lnk2" data-ps1 aria-label="Atur siswa ${esc(c.name)} siklus ${k}">${n} siswa${off ? ` · ${off} libur` : ''}</button></div>
       <div class="cyc pilih">${y.slots.map(t => `<button type="button" data-b="${t.date}" class="${t.r ? 'on' : t === nx ? 'nx' : ''} ${on && kini.isi === t.date ? 'ini' : ''}" aria-label="${esc(c.name)} pertemuan ${t.n}, ${tglP(t.date)}, ${t.r ? 'sudah diisi' : 'belum diisi'}"><small>${t.r ? '✓' : t.n}</small>${tglP(t.date)}${gantiInfo(c, t.date) ? '<small>pengganti</small>' : ''}</button>`).join('')}<button type="button" class="tbp" data-tp aria-label="Tambah pertemuan ${esc(c.name)}" title="Tambah pertemuan">${ic('plus')}</button></div>
       <div class="sik-ev"><button type="button" class="btn sm ${y.siap ? 'soft' : y.done ? 'pri' : 'ghost'}" data-b="evaluasi" ${y.done ? '' : 'disabled title="Terbuka setelah semua absen terisi"'}>${ic(y.done ? 'star' : 'lock')} Evaluasi${y.siap ? ' ✓' : ''}</button></div>
       <div class="sik-dok">${y.siap ? `<button type="button" class="btn ghost sm" data-d="laporan" title="Unduh Laporan Management (PDF)">${ic('file-down')} Laporan</button><button type="button" class="btn ghost sm" data-d="raport" title="Unduh raport semua siswa (PDF)">${ic('file-down')} Raport</button><a class="btn ghost sm" href="#/dokumen/honor" title="Buka invoice honor">${ic('receipt')} Invoice</a>` : `<span class="muted small">Dokumen terbuka setelah evaluasi</span>`}</div>
@@ -54,7 +56,7 @@ export async function tabSiklus(root, [, k0, cid0, isi0]) {
 
   // buka absen satu tanggal atau evaluasi di bawah baris kelasnya; info = hasil simpan yang baru saja terjadi
   async function buka(cid, isi, info) {
-    const my = ++giliran, opt = { info, pindah: async (d, i) => { if (i || await kotorBoleh()) return buka(cid, d, i); }, tersimpan: (d, i) => buka(cid, d, i), tutup };
+    const my = ++giliran, opt = { info, pindah: async (d, i) => { if (i || await kotorBoleh()) return buka(cid, d, i); }, tersimpan: (d, i) => buka(cid, d, i), tutup, peserta: async d => { if (!(await kotorBoleh())) return; const x = cari(cid); aturPeserta(x.c, x.st, k, students, () => { syncSoon(); buka(cid, d); }); } };
     kini = { cid, isi, opt }; await segar(); if (!kini || my !== giliran) return;
     if (!info) panel.innerHTML = '<div class="loading"><span class="spin"></span></div>';
     const box = document.createElement('div');
@@ -69,19 +71,21 @@ export async function tabSiklus(root, [, k0, cid0, isi0]) {
     const b = e.target.closest('button'); if (!b || panel.contains(b) || !root.contains(b)) return;
     const row = b.closest('[data-row]'), x = row && cari(row.dataset.row);
     if (b.dataset.b) { const sama = kini && kini.cid === x.c.id && kini.isi === b.dataset.b; if (sama) return tutup(); if (await kotorBoleh()) buka(x.c.id, b.dataset.b); }
+    else if ('ps1' in b.dataset) { if (await kotorBoleh()) aturPeserta(x.c, x.st, k, students, () => { syncSoon(); again(); }); }
     else if ('tp' in b.dataset) { if (await kotorBoleh()) tambahPertemuan(x.c, x.st, k, d => buka(x.c.id, d)); }
     else if (b.dataset.d) busy(b, () => unduhDokumen(b.dataset.d, x.c.id, k));
     else if (b.dataset.q) { if (!(await kotorBoleh())) return; giliran++; kini = null; k = +b.dataset.q; alamat(); draw(); }
-    else if (b.dataset.masuk) { const y = luar().filter(z => z.c.id === b.dataset.masuk); tambah(k, y, again, b.dataset.masuk); }
-    else if (b.id === 'tb') tambah(k, luar(), again);
+    else if (b.dataset.masuk) { const y = luar().filter(z => z.c.id === b.dataset.masuk); tambah(k, y, students, again, b.dataset.masuk); }
+    else if (b.id === 'tb') tambah(k, luar(), students, again);
     else if (b.id === 'addC') classForm(null, levels, again, classes, k);
     else if ('menu' in b.dataset) menu(x);
   };
   const menu = async x => {
     if (!(await kotorBoleh())) return; const { c, st } = x, nx = siklusnya(x).slots.find(t => !t.r);
-    const m = modal({ title: c.name, body: `<div class="sik-menu">${[['siswa', 'users', 'Atur siswa di kelas ini'], ['tgl', 'calendar-days', 'Ubah tanggal, jumlah pertemuan, nomor siklus'], ...(nx ? [['ganti', 'repeat', 'Ganti hari + pesan ke orang tua']] : []), ['kelas', 'pencil', 'Ubah data kelas'], ['hapus', 'trash-2', `Hapus dari siklus ${k}`]].map(([a, i, l]) => `<button type="button" class="btn ghost block" data-m="${a}" ${a === 'hapus' ? 'style="color:var(--bad)"' : ''}>${ic(i)} ${l}</button>`).join('')}</div>` });
+    const m = modal({ title: c.name, body: `<div class="sik-menu">${[['ps', 'user-minus', `Siswa libur / tidak lanjut di siklus ${k}`], ['siswa', 'users', 'Atur siswa di kelas ini'], ['tgl', 'calendar-days', 'Ubah tanggal, jumlah pertemuan, nomor siklus'], ...(nx ? [['ganti', 'repeat', 'Ganti hari + pesan ke orang tua']] : []), ['kelas', 'pencil', 'Ubah data kelas'], ['hapus', 'trash-2', `Hapus dari siklus ${k}`]].map(([a, i, l]) => `<button type="button" class="btn ghost block" data-m="${a}" ${a === 'hapus' ? 'style="color:var(--bad)"' : ''}>${ic(i)} ${l}</button>`).join('')}</div>` });
     m.el.addEventListener('click', async e => {
       const a = (e.target.closest('[data-m]') || { dataset: {} }).dataset.m; if (!a) return; m.close();
+      if (a === 'ps') aturPeserta(c, st, k, students, () => { syncSoon(); again(); });
       if (a === 'siswa') memberModal(c, students, again); if (a === 'tgl') ubah(x, k, again); if (a === 'kelas') classForm(c, levels, again, classes);
       if (a === 'ganti') gantiHari(c, st, nx, () => again()); if (a === 'hapus') { try { if (await hapusSiklus(c, st, k)) again(); } catch (er) { console.error(er); toast('Gagal menghapus. Periksa internet lalu coba lagi.', 'err'); } }
     });
@@ -90,18 +94,18 @@ export async function tabSiklus(root, [, k0, cid0, isi0]) {
   await muat(); draw();
   const x0 = cid0 && cari(cid0);
   if (x0 && siklusnya(x0) && isi0) await buka(cid0, isi0).then(() => setTimeout(keBaris, 60));
-  else if (x0 && !siklusnya(x0)) { alamat(); tambah(k, luar().filter(x => x === x0), again, cid0); }
+  else if (x0 && !siklusnya(x0)) { alamat(); tambah(k, luar().filter(x => x === x0), students, again, cid0); }
 }
 
 // tanggal yang sama tidak boleh dipakai dua siklus di kelas yang sama
 const bentrok = (map, k, dates) => { const d = Object.entries(map).find(([q, v]) => +q !== k && v.some(x => dates.includes(x))); return d ? `Ada tanggal yang sudah dipakai di siklus ${d[0]}` : new Set(dates).size < dates.length ? 'Ada tanggal yang sama' : ''; };
 
-function tambah(k, luar, again, pilih) {
+function tambah(k, luar, students, again, pilih) {
   const m = modal({
     title: `Masukkan kelas ke siklus ${k}`, wide: true,
     body: `<p class="muted small" style="margin-top:0">Centang kelas yang ikut siklus ${k}, lalu cek tanggal pertemuan pertamanya. Pertemuan berikutnya otomatis berjarak 1 minggu.</p>
       <div id="dk">${luar.map(({ c, st }) => `<div class="card" style="padding:.8rem;margin-bottom:.6rem;box-shadow:none"><label class="check" style="border:0;padding:0"><input type="checkbox" value="${c.id}" ${c.id === pilih || luar.length === 1 ? 'checked' : ''}><span style="flex:1"><b>${esc(c.name)}</b><br><small class="muted">${DAYS[c.day]} ${esc(c.start)}${st.cys.length ? ` · terakhir siklus ${st.cys[st.cys.length - 1].k}` : ''}</small></span></label>
-        <div data-t="${c.id}" hidden style="margin-top:.6rem"><label class="f"><span>Tanggal pertemuan 1</span><input type="date" value="${usulTanggal(c, st.map, k)}"></label><div class="cyc" style="margin-top:.5rem"></div></div></div>`).join('')}</div>`,
+        <div data-t="${c.id}" hidden style="margin-top:.6rem"><label class="f"><span>Tanggal pertemuan 1</span><input type="date" value="${usulTanggal(c, st.map, k)}"></label><div class="cyc" style="margin-top:.5rem"></div>${students.some(s => s.classId === c.id) ? `<details style="margin-top:.7rem" ${luar.length === 1 ? 'open' : ''}><summary class="small" style="cursor:pointer;font-weight:700">Ada siswa yang libur atau tidak lanjut?</summary><div style="margin-top:.4rem">${barisPeserta(c, k, students)}</div></details>` : ''}</div></div>`).join('')}</div>`,
     foot: `<button class="btn ghost" data-x>Batal</button><button class="btn pri" id="ok">${ic('check')} Masukkan</button>`
   });
   const dates = c => mingguan($(`[data-t="${c.id}"] input`, m.el).value, +c.totalSessions || 4);
@@ -110,7 +114,7 @@ function tambah(k, luar, again, pilih) {
   $('#ok', m.el).onclick = e => {
     const ps = luar.filter(({ c }) => $(`#dk input[value="${c.id}"]`, m.el).checked);
     for (const { c, st } of ps) { const d = dates(c), x = !d.length ? 'Isi tanggal pertemuan 1' : bentrok(st.map, k, d); if (x) return toast(`${c.name}: ${x}`, 'err'); }
-    busy(e.currentTarget, async () => { for (const { c, st } of ps) await update('classes', c.id, tulisSiklus({ ...st.map, [k]: dates(c) })); m.close(); toast(`${ps.length} kelas masuk siklus ${k}`); again(); });
+    busy(e.currentTarget, async () => { const semua = []; for (const { c, st } of ps) { const map = { ...st.map, [k]: dates(c) }, { patch, ops } = tulisPeserta(c, k, students, map, bacaPeserta($(`[data-t="${c.id}"]`, m.el))); semua.push(...ops, ['update', 'classes', c.id, { ...tulisSiklus(map), ...patch }]); } await sekaligus(semua); syncSoon(); m.close(); toast(`${ps.length} kelas masuk siklus ${k}`); again(); });
   };
 }
 

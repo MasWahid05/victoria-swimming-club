@@ -1,10 +1,10 @@
 // ABSEN PERTEMUAN — tiap latihan cukup absen + foto. Materi & bintang diisi sekali per siklus di evaluasi.js
-import { S, list, get, add, set, update } from '../data.js?v=20261227o';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261227o';
-import { cycleState, sortName } from '../logic.js?v=20261227o';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227o';
-import { ubahTanggal, hapusPertemuan, cekSiklus, simpanSiklus } from './ubahsiklus.js?v=20261227o';
-import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227o';
+import { S, list, get, add, set, update } from '../data.js?v=20261227p';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261227p';
+import { cycleState, sortName, pesertaSiklus, posisiSiklus } from '../logic.js?v=20261227p';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227p';
+import { ubahTanggal, hapusPertemuan, cekSiklus, simpanSiklus } from './ubahsiklus.js?v=20261227p';
+import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227p';
 
 export const reportText = r => {
   const L = [`*LAPORAN LATIHAN — ${String(S.settings.name || '').toUpperCase()}*`, `${r.className} · ${r.label || tgl(r.date)}`, '', `*Kehadiran (${(r.present || []).length} siswa)*`];
@@ -30,7 +30,6 @@ export default async function render(root, [classId, dateParam], opt = {}) {
   ]);
   // anggota kelas + siswa yang sudah tercatat di absen tanggal ini (walau sekarang sudah keluar/pindah)
   const tercatat = (attDoc && attDoc.records) || {};
-  const studs = all.filter(s => tercatat[s.id] || (s.classId === classId && (s.status || 'Aktif') === 'Aktif')).sort(sortName);
   const old = reps.find(r => r.date === date);
   // hanya tanggal pertemuan yang ditetapkan di Jadwal yang bisa diisi
   const st = cycleState(c, reps);
@@ -39,6 +38,8 @@ export default async function render(root, [classId, dateParam], opt = {}) {
     return alihkan(st.next ? `${st.next.k}/${classId}/${st.next.date}` : `${st.baru}/${classId}`); }
   if (!opt.pindah) return alihkan(`${st.cys.find(x => x.slots.some(t => t.date === date)).k}/${classId}/${date}`);
   const cy = st.cys.find(x => x.slots.some(t => t.date === date)), slot = cy.slots.find(t => t.date === date);
+  const ikut = pesertaSiklus(c, cy.k, all), studs = all.filter(s => tercatat[s.id] || ikut.includes(s)).sort(sortName);
+  const off = all.filter(s => s.classId === classId && !studs.includes(s)).sort(sortName);
   const terisi = cy.slots.filter(t => t.r).length + (old ? 0 : 1), pos = { n: slot.n, cy: { k: cy.k, per: cy.per, done: terisi >= cy.per } };
   let nanti = !old && date > ymd(); // belum waktunya
   // state
@@ -60,6 +61,7 @@ export default async function render(root, [classId, dateParam], opt = {}) {
         <button class="pill-btn i ${['I', 'S'].includes(att[s.id]) ? 'on' : ''}" data-a="${s.id}" data-v="I" aria-label="${esc(s.name)} izin atau sakit">Izin</button>
         <button class="pill-btn a ${att[s.id] === 'A' ? 'on' : ''}" data-a="${s.id}" data-v="A" aria-label="${esc(s.name)} tidak hadir">Absen</button></div>`).join('')
         : empty('Belum ada siswa di kelas ini. Tambahkan lewat Jadwal → tombol Siswa.', 'users')}
+      <div class="row-between small" style="margin-top:.7rem"><span class="muted">${off.length ? `Tidak ikut siklus ${cy.k}: ${off.map(s => `${esc(s.name)} (${posisiSiklus(c, s, cy.k) === 'libur' ? 'libur' : esc((s.status || 'berhenti').toLowerCase())})`).join(', ')}` : 'Ada yang libur atau tidak lanjut?'}</span><button type="button" class="btn ghost sm" id="pst">${ic('user-minus')} Atur</button></div>
       <label class="f" style="margin-top:.8rem"><span>Siswa trial / tamu (opsional)</span><input id="trial" value="${esc(trial)}" placeholder="Nama, pisahkan dengan koma"></label>
     </section>
 
@@ -74,7 +76,7 @@ export default async function render(root, [classId, dateParam], opt = {}) {
 
   const bind = () => {
     $$('[data-a]', root).forEach(b => b.onclick = () => { att[b.dataset.a] = b.dataset.v; ubah = true; keepScroll(draw); });
-    $('#tt', root).onclick = opt.tutup;
+    $('#tt', root).onclick = opt.tutup; $('#pst', root).onclick = () => opt.peserta(date);
     const buka = t => { ubah = false; opt.pindah(t); }, text = rep && reportText(rep);
     const lj = $('#lj', root); if (lj) lj.onclick = () => opt.pindah(lj.dataset.ke);
     const cp = $('#cp', root); if (cp) { cp.onclick = () => copyText(text); $('#pd', root).onclick = e => busy(e.currentTarget, () => reportPdfSave(rep)); }
