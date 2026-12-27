@@ -1,6 +1,6 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261227b';
-import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227b';
+import { ymd, uid } from './ui.js?v=20261227c';
+import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227c';
 export { susunGaya, perBagian };
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -121,27 +121,50 @@ export const DEFAULT_PROFILE = {
   levels: MATERI.map(({ name, badge }) => ({ name, badge }))
 };
 
-// ---------- siklus kelas: laporan pertemuan dikelompokkan per 4 (atau sesuai "Sesi per paket") ----------
-export function cyclesOf(c, reports) {
-  const per = +c.totalSessions || 4;
-  const rs = reports.filter(r => r.classId === c.id).sort((a, b) => a.date.localeCompare(b.date));
-  const out = [];
-  for (let i = 0; i < rs.length; i += per) { const reps = rs.slice(i, i + per); out.push({ k: out.length + 1, reps, per, done: reps.length >= per, from: reps[0].date, until: reps[reps.length - 1].date }); }
+// ---------- siklus kelas: tanggal pertemuan yang ditetapkan di Jadwal adalah patokannya ----------
+const perOf = c => +c.totalSessions || 4;
+const geserHari = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return ymd(x); };
+// n tanggal pertemuan pertama. Setelah daftar di Jadwal habis, lanjut otomatis tiap minggu di hari kelasnya.
+export function tanggalPertemuan(c, n) {
+  const out = [...new Set((c.sessionDates && c.sessionDates.length ? c.sessionDates : genSessions(c.startDate || ymd(), c.day, perOf(c))))].sort();
+  while (out.length < n) { let d = geserHari(out[out.length - 1], 7); const beda = ((+c.day - new Date(d + 'T00:00:00').getDay()) + 10) % 7 - 3; out.push(geserHari(d, beda)); }
   return out;
 }
-// posisi kelas sekarang: siklus ke berapa, pertemuan berikutnya ke berapa, dan siklus lengkap yang menunggu dokumen
+// semua siklus kelas: { k, slots: [{ n, date, r }] }; r = laporan yang mengisi pertemuan itu
+function peta(c, reports) {
+  const per = perOf(c), rs = reports.filter(r => r.classId === c.id).sort((a, b) => a.date.localeCompare(b.date));
+  const d0 = tanggalPertemuan(c, 1)[0], pre = rs.filter(r => r.date < d0), post = rs.filter(r => r.date >= d0);
+  // laporan sebelum tanggal mulai = siklus-siklus terdahulu
+  const lama = []; for (let i = 0; i < pre.length; i += per) lama.push(pre.slice(i, i + per));
+  const awal = Math.max(+c.startCycle || 1, lama.length + 1);
+  const out = lama.map((reps, i) => ({ k: awal - lama.length + i, slots: reps.map((r, j) => ({ n: j + 1, date: r.date, r })) }));
+  // laporan sesudahnya menempati pertemuan sesuai tanggalnya; yang tidak persis masuk ke pertemuan kosong terdekat
+  const isi = {}; let dates = tanggalPertemuan(c, per); const akhir = rs.length ? rs[rs.length - 1].date : '';
+  while (dates[dates.length - 1] <= akhir) dates = tanggalPertemuan(c, dates.length + per);
+  const sisa = []; post.forEach(r => { const x = dates.indexOf(r.date); if (x >= 0 && !isi[x]) isi[x] = r; else sisa.push(r); });
+  sisa.forEach(r => { let x = 0; while (x + 1 < dates.length && dates[x + 1] <= r.date) x++; while (isi[x]) x++; isi[x] = r; });
+  const jml = Math.max(-1, ...Object.keys(isi).map(Number)) + 1; const siklus = Math.max(1, Math.ceil(jml / per)) + 1; dates = tanggalPertemuan(c, siklus * per);
+  for (let s = 0; s < siklus; s++) out.push({ k: awal + s, i0: s * per, slots: Array.from({ length: per }, (_, j) => ({ n: j + 1, i: s * per + j, date: isi[s * per + j] ? isi[s * per + j].date : dates[s * per + j], r: isi[s * per + j] })) });
+  return { per, all: out, awal };
+}
+const bentuk = (x, per) => { const reps = x.slots.filter(t => t.r).map(t => t.r); return { k: x.k, slots: x.slots, reps, per, done: reps.length >= per, from: reps.length ? reps[0].date : '', until: reps.length ? reps[reps.length - 1].date : '' }; };
+// siklus yang sudah punya laporan
+export function cyclesOf(c, reports) { const { per, all } = peta(c, reports); return all.map(x => bentuk(x, per)).filter(x => x.reps.length); }
+// posisi kelas sekarang: siklus berjalan, 4 tanggalnya, dan pertemuan berikutnya yang harus diisi
 export function cycleState(c, reports) {
-  const cys = cyclesOf(c, reports), per = +c.totalSessions || 4, last = cys[cys.length - 1];
-  const run = last && !last.done ? last : null;
-  return { cys, per, k: run ? run.k : cys.length + 1, filled: run ? run.reps.length : 0, next: run ? run.reps.length + 1 : 1, // siklus lengkap paling lama yang laporan/invoicenya belum dibuat
+  const { per, all, awal } = peta(c, reports); const cys = all.map(x => bentuk(x, per));
+  const run = cys.find(x => x.k >= awal && x.slots.some(t => !t.r)); const next = run.slots.find(t => !t.r);
+  return { cys, per, k: run.k, run, slots: run.slots, filled: run.reps.length, next,
+    // siklus lengkap paling lama yang laporan/invoicenya belum dibuat
     wait: cys.find(x => x.done && !(docOf(c, x.k).lap && docOf(c, x.k).inv)) || null };
+}
+// geser tanggal satu pertemuan (i = urutan sejak pertemuan pertama); ikut = pertemuan sesudahnya ikut bergeser
+export function geserPertemuan(c, i, baru, ikut) {
+  const dates = tanggalPertemuan(c, Math.ceil((i + 1) / perOf(c)) * perOf(c)); const beda = Math.round((new Date(baru + 'T00:00:00') - new Date(dates[i] + 'T00:00:00')) / 864e5);
+  const out = dates.map((d, j) => j === i ? baru : ikut && j > i ? geserHari(d, beda) : d);
+  if (i > 0 && out[i] <= out[i - 1]) throw new Error('Tanggal harus sesudah pertemuan sebelumnya');
+  if (out[i + 1] && out[i] >= out[i + 1]) throw new Error('Tanggal melewati pertemuan berikutnya. Centang "geser juga pertemuan sesudahnya".');
+  return { sessionDates: out, ...(i === 0 ? { startDate: baru } : {}) };
 }
 // tanda dokumen siklus yang sudah dibuat (disimpan di data kelas): { lap: tanggal, inv: tanggal }
 export const docOf = (c, k) => (c.docs || {})['s' + k] || {};
-// tanggal pertemuan yang paling mungkin mau diisi: hari ini bila memang harinya, kalau tidak hari latihan terakhir yang belum ada laporannya
-export function dateToFill(c, reports) {
-  const now = new Date(), today = ymd(now); if (now.getDay() === +c.day) return today;
-  const d = new Date(now); d.setDate(d.getDate() - ((d.getDay() - c.day + 7) % 7)); const prev = ymd(d);
-  const last = reports.filter(r => r.classId === c.id).map(r => r.date).sort().pop() || '';
-  return prev > last && prev >= (c.startDate || '') ? prev : today;
-}

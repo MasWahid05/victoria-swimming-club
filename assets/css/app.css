@@ -405,3 +405,15 @@ button.comp:hover{background:var(--line-2)}
 .kom2{display:grid;grid-template-columns:1fr 1.6fr;gap:.35rem;padding-left:1.6rem}
 .kom2 input{font-size:.85rem;min-height:40px}
 @media(max-width:560px){.kom2{grid-template-columns:1fr}}
+
+/* tanggal pertemuan satu siklus */
+.cyc{flex-wrap:wrap}
+.cyc span,.cyc button{flex:1 1 60px;display:grid;place-items:center;align-content:center;min-height:46px;height:auto;padding:.25rem;border-radius:10px;background:var(--line-2);color:var(--mut);font:700 .8rem var(--font);line-height:1.25;border:1.5px solid transparent;text-align:center}
+.cyc small{font-size:.7rem;font-weight:600;opacity:.85}
+.cyc .on{background:var(--ok-s);color:var(--ok)}
+.cyc .nx{border-color:var(--pri);color:var(--pri);background:var(--card)}
+.cyc.pilih button{flex-basis:70px;min-height:52px;cursor:pointer}.cyc.pilih button:disabled{opacity:.5;cursor:not-allowed}
+.cyc.pilih .ini{border-color:var(--pri);box-shadow:0 0 0 2px var(--soft)}.cyc.pilih .ini:not(.on){background:var(--card);color:var(--pri)}
+.lnk2{border:0;background:none;color:var(--pri);font:700 .82rem var(--font);cursor:pointer;padding:.5rem 0}
+.lnk2{display:inline-flex;align-items:center;gap:.35rem}.lnk2 .ic{width:16px;height:16px}
+.cls-act3{grid-template-columns:repeat(4,1fr)}@media(max-width:560px){.cls-act3{grid-template-columns:1fr 1fr}}

@@ -1,8 +1,9 @@
 // MULAI SESI — satu layar untuk satu latihan: absen → materi → penilaian → foto → laporan WA
-import { S, list, get, add, set, update } from '../data.js?v=20261227b';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, DAYS, compressImage, copyText, confirmDlg, modal, waLink, stars } from '../ui.js?v=20261227b';
-import { perBagian, cyclesOf, byOrder, sortName, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261227b';
-import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227b';
+import { S, list, get, add, set, update } from '../data.js?v=20261227c';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, DAYS, compressImage, copyText, confirmDlg, modal, waLink, stars, tglP } from '../ui.js?v=20261227c';
+import { cycleState, perBagian, byOrder, sortName, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261227c';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227c';
+import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227c';
 
 export const reportText = r => {
   const L = [`*LAPORAN LATIHAN — ${String(S.settings.name || '').toUpperCase()}*`, `${r.className} · ${r.label || tgl(r.date)}`, '', `*Kehadiran (${(r.present || []).length} siswa)*`];
@@ -27,9 +28,12 @@ export default async function render(root, [classId, dateParam]) {
   const old = reps.find(r => r.date === date);
   const lv = levels.find(l => l.id === c.levelId) || null;
   const lvOf = s => levelOf(s, levels) || lv;
-  // pertemuan ke berapa dalam siklus (laporan tanggal ini ikut dihitung)
-  const posisi = () => { const cy = cyclesOf(c, old ? reps : [...reps, { classId, date }]).find(x => x.reps.some(r => r.date === date)); return { cy, n: cy.reps.findIndex(r => r.date === date) + 1 }; };
-  const pos = posisi();
+  // hanya tanggal pertemuan yang ditetapkan di Jadwal yang bisa diisi
+  const st = cycleState(c, reps);
+  if (!old && !st.slots.some(t => t.date === date && !t.r)) { history.replaceState(null, '', `#/sesi/${classId}/${st.next.date}`); return render(root, [classId, st.next.date]); }
+  const cy = st.cys.find(x => x.slots.some(t => t.date === date)), slot = cy.slots.find(t => t.date === date);
+  const terisi = cy.slots.filter(t => t.r).length + (old ? 0 : 1), pos = { n: slot.n, cy: { k: cy.k, per: cy.per, done: terisi >= cy.per } };
+  const nanti = !old && date > ymd(); // belum waktunya
   // state
   const att = {}; studs.forEach(s => att[s.id] = (attDoc && attDoc.records[s.id]) || 'H');
   // gaya yang dilatih di kelas ini = gaya kelas + gaya tiap siswa (bisa berbeda-beda)
@@ -50,7 +54,11 @@ export default async function render(root, [classId, dateParam]) {
     const selComps = comps.filter(k => mats.has(k.name));
     const present = studs.filter(s => att[s.id] === 'H');
     root.innerHTML = `<a href="#/dashboard" class="small">${ic('arrow-left')} Beranda</a>
-    <div class="page-head" style="margin-top:.4rem"><div><h1>${esc(c.name)}</h1><p class="muted"><b>Siklus ${pos.cy.k} · Pertemuan ${pos.n} dari ${pos.cy.per}</b> · ${tgl(date)}, ${esc(c.start)}–${esc(c.end)}</p></div>${old ? '' : `<label class="f"><span>Tanggal pertemuan</span><input type="date" id="tg" value="${date}" max="${ymd()}"></label>`}${old ? `<span class="badge ok">${ic('check')} Laporan sudah tersimpan — Anda sedang mengedit</span>` : ''}</div>
+    <div class="page-head" style="margin-top:.4rem"><div><h1>${esc(c.name)}</h1><p class="muted"><b>Siklus ${pos.cy.k} · Pertemuan ${pos.n} dari ${pos.cy.per}</b> · ${tgl(date)}, ${esc(c.start)}–${esc(c.end)}</p></div>${old ? `<span class="badge ok">${ic('check')} Laporan sudah tersimpan — Anda sedang mengedit</span>` : ''}</div>
+    <div class="card" style="padding:.8rem;margin-bottom:.8rem"><div class="row-between small"><b>Tanggal siklus ${cy.k}</b>${slot.r || slot.i === undefined ? '' : `<button type="button" class="btn soft sm" id="gs">${ic('repeat')} Ganti hari</button>`}</div>
+      <div class="cyc pilih" style="margin-top:.5rem">${cy.slots.map(t => `<button type="button" data-tg="${t.date}" class="${t.r ? 'on' : ''} ${t === slot ? 'ini' : ''}" ${!t.r && t.date > ymd() && t !== st.next ? 'disabled' : ''} aria-pressed="${t === slot}"><small>${t.r ? '✓ ' : ''}Pertemuan ${t.n}</small>${tglP(t.date)}</button>`).join('')}</div></div>
+    ${nanti ? `<div class="note" style="margin-bottom:.8rem">${ic('calendar-clock')}<div>Pertemuan ${slot.n} dijadwalkan <b>${tgl(date)}</b>. Laporannya bisa disimpan mulai hari itu. Kalau tidak bisa melatih hari itu, tekan <b>Ganti hari</b>.</div></div>` : ''}
+    ${gantiInfo(c, date) ? `<div class="note" style="margin-bottom:.8rem">${ic('repeat')}<div>Hari pengganti dari <b>${tgl(gantiInfo(c, date).dari)}</b>${gantiInfo(c, date).alasan ? ` (${esc(gantiInfo(c, date).alasan)})` : ''}.</div></div>` : ''}
     <nav class="stepper" aria-label="Langkah"><a href="javascript:void 0" data-go="s1" class="done"><b>1</b>Absen ${count()}/${studs.length}</a><a href="javascript:void 0" data-go="s2" class="${mats.size || extra.trim() ? 'done' : ''}"><b>2</b>Materi</a><a href="javascript:void 0" data-go="s3"><b>3</b>Nilai</a><a href="javascript:void 0" data-go="s4"><b>4</b>Foto</a></nav>
 
     <section class="card sec" id="s1"><h2><span class="num">1</span> Absen <span class="muted small" style="font-weight:600">— semua sudah "Hadir", ketuk yang tidak datang</span></h2>
@@ -79,7 +87,7 @@ export default async function render(root, [classId, dateParam]) {
       ${photos.length < 4 ? `<label class="drop" style="margin-top:.5rem">${ic('camera')}<span>Ambil / pilih foto (maks. 4)</span><input type="file" accept="image/*" multiple id="pf" hidden></label>` : ''}
       <label class="f" style="margin-top:.8rem"><span>Pesan penutup untuk orang tua</span><textarea id="cl" rows="2">${esc(closing)}</textarea></label>
     </section>
-    <div class="savebar"><button class="btn pri" id="sv" ${studs.length ? '' : 'disabled'}>${ic('send')} Simpan Laporan Pertemuan ${pos.n}</button></div>`;
+    <div class="savebar"><button class="btn pri" id="sv" ${studs.length && !nanti ? '' : 'disabled'}>${ic('send')} Simpan Laporan Pertemuan ${pos.n}</button></div>`;
     paint(); bind();
   };
 
@@ -89,7 +97,12 @@ export default async function render(root, [classId, dateParam]) {
     $$('details[data-bag]', root).forEach(x => x.ontoggle = () => x.open ? buka.add(x.dataset.bag) : buka.delete(x.dataset.bag));
     $$('[data-m]', root).forEach(b => b.onclick = () => { const m = b.dataset.m; mats.has(m) ? mats.delete(m) : mats.add(m); keepScroll(draw); });
     $$('[data-p]', root).forEach(b => b.onclick = () => { const s = studs.find(x => x.id === b.dataset.p), k = b.dataset.k, n = +b.dataset.n; (nilai[s.id] ??= {})[k] = n === cur(s, k) ? n - 1 : n; keepScroll(draw); });
-    const tg = $('#tg', root); if (tg) tg.onchange = async () => { if (!tg.value || tg.value === date) return; if ((mats.size || extra.trim() || photos.length || Object.keys(nilai).length) && !(await confirmDlg('Ganti tanggal akan mengosongkan isian yang belum disimpan.', 'Ganti tanggal', false))) { tg.value = date; return; } location.hash = `#/sesi/${classId}/${tg.value}`; };
+    $$('[data-tg]', root).forEach(b => b.onclick = async () => {
+      if (b.dataset.tg === date) return;
+      if ((mats.size || extra.trim() || photos.length || Object.keys(nilai).length) && !(await confirmDlg('Pindah tanggal akan mengosongkan isian yang belum disimpan.', 'Pindah', false))) return;
+      location.hash = `#/sesi/${classId}/${b.dataset.tg}`;
+    });
+    const gs = $('#gs', root); if (gs) gs.onclick = () => gantiHari(c, st, slot, () => { const t = cycleState(c, reps).next.date; const ke = `#/sesi/${classId}/${t}`; if (location.hash === ke) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = ke; });
     $('#trial', root).oninput = e => trial = e.target.value;
     $('#extra', root).oninput = e => extra = e.target.value;
     $('#cl', root).oninput = e => closing = e.target.value;

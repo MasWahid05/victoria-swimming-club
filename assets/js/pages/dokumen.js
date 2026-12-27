@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari laporan pertemuan (materi, absen, foto), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227b';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227b';
-import { cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227b';
-import { newPdf, imgFmt } from '../export.js?v=20261227b';
-import { terbilang } from './finance.js?v=20261227b';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227c';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227c';
+import { cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227c';
+import { newPdf, imgFmt } from '../export.js?v=20261227c';
+import { terbilang } from './finance.js?v=20261227c';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
@@ -216,7 +216,7 @@ export async function pdfRaport(studs, c, cy, ctx, noteOf) {
     const cx = W / 2 - 3;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...TEAL); doc.text(clubName().toUpperCase(), cx, 17, { align: 'center' });
     doc.setFontSize(14.5); doc.setTextColor(...NAVY); doc.text('LAPORAN SIKLUS & EVALUASI SISWA', cx, 24, { align: 'center' });
-    doc.setFont('times', 'italic'); doc.setFontSize(11); doc.setTextColor(...TEKS); doc.text(`Laporan Hasil Pembelajaran — Siklus ke-${s.cycle ? cycleAt(s, cy.until) : cy.k}`, cx, 30.5, { align: 'center' });
+    doc.setFont('times', 'italic'); doc.setFontSize(11); doc.setTextColor(...TEKS); doc.text(`Laporan Hasil Pembelajaran — Siklus ke-${!c.startCycle && s.cycle ? cycleAt(s, cy.until) : cy.k}`, cx, 30.5, { align: 'center' });
     // informasi siswa & program
     let y = judul(39, 'INFORMASI SISWA & PROGRAM');
     const tebal = { fontStyle: 'bold', textColor: NAVY };
