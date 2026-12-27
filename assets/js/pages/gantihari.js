@@ -1,13 +1,13 @@
 // GANTI HARI — pelatih berhalangan / kolam libur: pindahkan satu pertemuan ke tanggal pengganti
-import { S, update } from '../data.js?v=20261227g';
-import { $, esc, ic, paint, toast, busy, modal, sel, tgl, tglP, copyText, waLink } from '../ui.js?v=20261227g';
-import { geserPertemuan } from '../logic.js?v=20261227g';
+import { S, update } from '../data.js?v=20261227h';
+import { $, esc, ic, paint, toast, busy, modal, sel, tgl, tglP, copyText, waLink } from '../ui.js?v=20261227h';
+import { geserPertemuan } from '../logic.js?v=20261227h';
 
 export const gantiInfo = (c, date) => (c.ganti || {})[date] || null;
 
 // st = cycleState kelas, slot = pertemuan yang dipilih, selesai(tanggalBaru)
 export function gantiHari(c, st, slot, selesai) {
-  const buka = st.slots.filter(t => !t.r); let cur = buka.find(t => t.i === slot.i) || buka[0];
+  const cy = st.cys.find(x => x.k === slot.k), buka = cy.slots.filter(t => !t.r); let cur = buka.find(t => t.i === slot.i) || buka[0];
   const m = modal({
     title: 'Ganti hari latihan', body: `<form id="gf" class="form">
       <label class="f"><span>Pertemuan yang diganti</span>${sel('i', buka.map(t => [t.i, `Pertemuan ${t.n} · ${tgl(t.date)}`]), cur.i)}</label>
@@ -21,7 +21,7 @@ export function gantiHari(c, st, slot, selesai) {
   const hitung = () => {
     const t = f.t.value; $('#hr', m.el).textContent = t ? `→ ${tgl(t)}` : ''; const kt = $('#kt', m.el);
     if (!t) { kt.textContent = 'Kalau tidak dicentang, hanya pertemuan ini yang pindah. Pertemuan lain tetap di jadwalnya.'; return null; }
-    try { const p = geserPertemuan(c, cur.i, t, f.ikut.checked); const awal = cur.i - (cur.n - 1); kt.textContent = 'Jadwal siklus menjadi: ' + p.sessionDates.slice(awal, awal + st.per).map((d, j) => { const s = st.slots[j]; return tglP(s && s.r ? s.r.date : d); }).join(' · '); kt.style.color = ''; return p; }
+    try { const p = geserPertemuan(st, cur, t, f.ikut.checked); kt.textContent = `Jadwal siklus ${cy.k} menjadi: ` + p.siklus[cy.k].map(tglP).join(' · '); kt.style.color = ''; return p; }
     catch (e) { kt.textContent = e.message; kt.style.color = 'var(--bad)'; return null; }
   };
   f.i.onchange = () => { cur = buka.find(t => t.i === +f.i.value); hitung(); };

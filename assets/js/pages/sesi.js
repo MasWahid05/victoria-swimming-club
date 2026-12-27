@@ -1,9 +1,9 @@
 // ABSEN PERTEMUAN — tiap latihan cukup absen + foto. Materi & bintang diisi sekali per siklus di evaluasi.js
-import { S, list, get, add, set, update } from '../data.js?v=20261227g';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261227g';
-import { cycleState, sortName } from '../logic.js?v=20261227g';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227g';
-import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227g';
+import { S, list, get, add, set, update } from '../data.js?v=20261227h';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261227h';
+import { cycleState, sortName } from '../logic.js?v=20261227h';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227h';
+import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261227h';
 
 export const reportText = r => {
   const L = [`*LAPORAN LATIHAN — ${String(S.settings.name || '').toUpperCase()}*`, `${r.className} · ${r.label || tgl(r.date)}`, '', `*Kehadiran (${(r.present || []).length} siswa)*`];
@@ -30,7 +30,9 @@ export default async function render(root, [classId, dateParam]) {
   const old = reps.find(r => r.date === date);
   // hanya tanggal pertemuan yang ditetapkan di Jadwal yang bisa diisi
   const st = cycleState(c, reps);
-  if (!old && !st.slots.some(t => t.date === date && !t.r)) { history.replaceState(null, '', `#/sesi/${classId}/${st.next.date}`); return render(root, [classId, st.next.date]); }
+  if (!old && !st.cys.some(x => x.slots.some(t => t.date === date && !t.r))) {
+    if (!st.next) { root.innerHTML = `<a href="#/dashboard" class="small">${ic('arrow-left')} Beranda</a><div class="card" style="margin-top:.6rem">${empty(`Semua pertemuan ${c.name} sudah terisi. Masukkan dulu kelas ini ke siklus ${st.baru}.`, 'calendar-plus')}<a class="btn pri block" href="#/schedule/siklus/${st.baru}/${c.id}">${ic('plus')} Masukkan ke siklus ${st.baru}</a></div>`; paint(); return; }
+    history.replaceState(null, '', `#/sesi/${classId}/${st.next.date}`); return render(root, [classId, st.next.date]); }
   const cy = st.cys.find(x => x.slots.some(t => t.date === date)), slot = cy.slots.find(t => t.date === date);
   const terisi = cy.slots.filter(t => t.r).length + (old ? 0 : 1), pos = { n: slot.n, cy: { k: cy.k, per: cy.per, done: terisi >= cy.per } };
   const nanti = !old && date > ymd(); // belum waktunya
@@ -44,7 +46,7 @@ export default async function render(root, [classId, dateParam]) {
   const draw = () => {
     root.innerHTML = `<a href="#/dashboard" class="small">${ic('arrow-left')} Beranda</a>
     <div class="page-head" style="margin-top:.4rem"><div><h1>${esc(c.name)}</h1><p class="muted"><b>Siklus ${pos.cy.k} · Pertemuan ${pos.n} dari ${pos.cy.per}</b> · ${tgl(date)}, ${esc(c.start)}–${esc(c.end)}</p></div>${old ? `<span class="badge ok">${ic('check')} Absen sudah tersimpan — Anda sedang mengedit</span>` : ''}</div>
-    <div class="card" style="padding:.8rem;margin-bottom:.8rem"><div class="row-between small"><b>Tanggal siklus ${cy.k}</b>${slot.r || slot.i === undefined ? '' : `<button type="button" class="btn soft sm" id="gs">${ic('repeat')} Ganti hari</button>`}</div>
+    <div class="card" style="padding:.8rem;margin-bottom:.8rem"><div class="row-between small"><b>Tanggal siklus ${cy.k}</b>${slot.r ? '' : `<button type="button" class="btn soft sm" id="gs">${ic('repeat')} Ganti hari</button>`}</div>
       <div class="cyc pilih" style="margin-top:.5rem">${cy.slots.map(t => `<button type="button" data-tg="${t.date}" class="${t.r ? 'on' : ''} ${t === slot ? 'ini' : ''}" ${!t.r && t.date > ymd() && t !== st.next ? 'disabled' : ''} aria-pressed="${t === slot}"><small>${t.r ? '✓ ' : ''}Pertemuan ${t.n}</small>${tglP(t.date)}</button>`).join('')}</div></div>
     ${nanti ? `<div class="note" style="margin-bottom:.8rem">${ic('calendar-clock')}<div>Pertemuan ${slot.n} dijadwalkan <b>${tgl(date)}</b>. Absennya bisa disimpan mulai hari itu. Kalau tidak bisa melatih hari itu, tekan <b>Ganti hari</b>.</div></div>` : ''}
     ${gantiInfo(c, date) ? `<div class="note" style="margin-bottom:.8rem">${ic('repeat')}<div>Hari pengganti dari <b>${tgl(gantiInfo(c, date).dari)}</b>${gantiInfo(c, date).alasan ? ` (${esc(gantiInfo(c, date).alasan)})` : ''}.</div></div>` : ''}
@@ -73,7 +75,7 @@ export default async function render(root, [classId, dateParam]) {
       if (ubah && !(await confirmDlg('Isian yang baru diubah belum disimpan. Pindah tanggal?', 'Pindah', false))) return;
       location.hash = `#/sesi/${classId}/${b.dataset.tg}`;
     });
-    const gs = $('#gs', root); if (gs) gs.onclick = () => gantiHari(c, st, slot, () => { const t = cycleState(c, reps).next.date; const ke = `#/sesi/${classId}/${t}`; if (location.hash === ke) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = ke; });
+    const gs = $('#gs', root); if (gs) gs.onclick = () => gantiHari(c, st, slot, t => { const ke = `#/sesi/${classId}/${t}`; if (location.hash === ke) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = ke; });
     $('#trial', root).oninput = e => trial = e.target.value;
     $$('[data-rp]', root).forEach(b => b.onclick = () => { photos.splice(+b.dataset.rp, 1); ubah = true; keepScroll(draw); });
     const pf = $('#pf', root);

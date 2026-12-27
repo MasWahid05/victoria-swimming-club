@@ -1,7 +1,7 @@
-import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227g';
-import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227g';
-import { isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227g';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227g';
+import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227h';
+import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227h';
+import { isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227h';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227h';
 
 // Beranda staf = satu alur: pendaftar → jadwal → absen tiap pertemuan → evaluasi siklus → dokumen siklus → invoice
 export default async function (root) {
@@ -18,8 +18,8 @@ export default async function (root) {
   const noClass = active.filter(s => !s.classId || !classes.some(c => c.id === s.classId));
   const cls = classes.filter(c => c.status !== 'Selesai').map(c => {
     const st = cycleState(c, reports), cy = st.wait, d = cy ? docOf(c, cy.k) : {};
-    return { c, st, cy, n: members(c).length, isToday: st.next.date === today || reports.some(r => r.classId === c.id && r.date === today), due: st.next.date <= today, doneToday: reports.some(r => r.classId === c.id && r.date === today), ev: !!cy && !cy.siap, lap: !!cy && cy.siap && !d.lap, inv: !!cy && cy.siap && !d.inv };
-  }).sort((a, b) => (b.due && !!b.n) - (a.due && !!a.n) || (b.ev || b.lap || b.inv) - (a.ev || a.lap || a.inv) || a.st.next.date.localeCompare(b.st.next.date) || timeSort(a.c, b.c));
+    return { c, st, cy, n: members(c).length, isToday: (st.next && st.next.date === today) || reports.some(r => r.classId === c.id && r.date === today), due: !!st.next && st.next.date <= today, doneToday: reports.some(r => r.classId === c.id && r.date === today), ev: !!cy && !cy.siap, lap: !!cy && cy.siap && !d.lap, inv: !!cy && cy.siap && !d.inv };
+  }).sort((a, b) => (b.due && !!b.n) - (a.due && !!a.n) || (b.ev || b.lap || b.inv) - (a.ev || a.lap || a.inv) || (a.st.next ? a.st.next.date : '9').localeCompare(b.st.next ? b.st.next.date : '9') || timeSort(a.c, b.c));
   const isi = cls.filter(x => x.due && x.n), eva = cls.filter(x => x.ev), lap = cls.filter(x => x.lap), inv = cls.filter(x => x.inv);
   const paidIds = new Set(pays.filter(p => (p.month || String(p.date).slice(0, 7)) === month && p.status === 'Lunas').map(p => p.studentId));
   const unpaid = active.filter(s => !paidIds.has(s.id));
@@ -48,8 +48,8 @@ export default async function (root) {
         <a href="${dok('raport', x)}" class="ok">${ic('circle-check')}<span>Raport siswa <small>terbit otomatis</small></span>${ic('chevron-right')}</a>
         <a href="#/dokumen/honor" class="${x.inv ? '' : 'ok'}">${ic(x.inv ? 'receipt' : 'circle-check')}<span>Invoice</span>${ic('chevron-right')}</a>
         <button type="button" class="lnk" data-beres="${c.id}" data-k="${cy.k}">Tandai siklus ini sudah beres</button></div>` : ''}
-      <div class="row-between small"><b>Siklus ${st.k} <span class="muted" style="font-weight:500">· ${st.filled}/${st.per} pertemuan</span></b><button type="button" class="lnk2" data-ganti="${c.id}">${ic('repeat')} Ganti hari</button></div>${dots}
-      ${!x.n ? `<a class="btn ghost block" href="#/schedule/atur">${ic('user-plus')} Masukkan siswa dulu</a>` : x.due ? `<a class="btn pri block" href="#/sesi/${c.id}/${st.next.date}">${ic('clipboard-check')} Isi absen & foto pertemuan ${st.next.n} · ${tglP(st.next.date)}</a>` : `<a class="btn ghost block" href="#/sesi/${c.id}/${x.doneToday ? today : st.next.date}">${x.doneToday ? `${ic('pencil')} Lihat absen hari ini` : `${ic('calendar-clock')} Pertemuan ${st.next.n}: ${tgl(st.next.date).replace(/ \d{4}$/, '')}`}</a>`}</article>`;
+      <div class="row-between small"><b>Siklus ${st.k} <span class="muted" style="font-weight:500">· ${st.filled}/${st.per} pertemuan</span></b>${st.next ? `<button type="button" class="lnk2" data-ganti="${c.id}">${ic('repeat')} Ganti hari</button>` : ''}</div>${dots}
+      ${!x.n ? `<a class="btn ghost block" href="#/schedule/atur">${ic('user-plus')} Masukkan siswa dulu</a>` : !st.next ? `<a class="btn ${x.cy ? 'ghost' : 'pri'} block" href="#/schedule/siklus/${st.baru}/${c.id}">${ic('calendar-plus')} Masukkan ke siklus ${st.baru}</a>` : x.due ? `<a class="btn pri block" href="#/sesi/${c.id}/${st.next.date}">${ic('clipboard-check')} Isi absen & foto pertemuan ${st.next.n} · ${tglP(st.next.date)}</a>` : `<a class="btn ghost block" href="#/sesi/${c.id}/${x.doneToday ? today : st.next.date}">${x.doneToday ? `${ic('pencil')} Lihat absen hari ini` : `${ic('calendar-clock')} Pertemuan ${st.next.n}: ${tgl(st.next.date).replace(/ \d{4}$/, '')}`}</a>`}</article>`;
   };
   const alert = (n, href, icn, cl, t, s) => n ? `<a class="alert ${cl}" href="${href}">${ic(icn)}<div><b>${t}</b><small>${s}</small></div>${ic('chevron-right')}</a>` : '';
 

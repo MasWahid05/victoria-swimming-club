@@ -1,6 +1,6 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261227g';
-import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227g';
+import { ymd, uid } from './ui.js?v=20261227h';
+import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227h';
 export { susunGaya, perBagian };
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -121,17 +121,19 @@ export const DEFAULT_PROFILE = {
   levels: MATERI.map(({ name, badge }) => ({ name, badge }))
 };
 
-// ---------- siklus kelas: tanggal pertemuan yang ditetapkan di Jadwal adalah patokannya ----------
+// ---------- siklus kelas ----------
+// Kelas masuk ke suatu siklus karena dimasukkan pelatih di Jadwal → Siklus: classes.siklus = { nomor: [tanggal pertemuan] }.
+// Kelas yang belum punya data itu dibaca dari bentuk lama (startCycle + sessionDates + laporan).
 const perOf = c => +c.totalSessions || 4;
 const geserHari = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return ymd(x); };
 // n tanggal pertemuan pertama. Setelah daftar di Jadwal habis, lanjut otomatis tiap minggu di hari kelasnya.
-export function tanggalPertemuan(c, n) {
+function tanggalPertemuan(c, n) {
   const out = [...new Set((c.sessionDates && c.sessionDates.length ? c.sessionDates : genSessions(c.startDate || ymd(), c.day, perOf(c))))].sort();
   while (out.length < n) { let d = geserHari(out[out.length - 1], 7); const beda = ((+c.day - new Date(d + 'T00:00:00').getDay()) + 10) % 7 - 3; out.push(geserHari(d, beda)); }
   return out;
 }
-// semua siklus kelas: { k, slots: [{ n, date, r }] }; r = laporan yang mengisi pertemuan itu
-function peta(c, reports) {
+// bentuk lama: siklus menyambung otomatis sejak tanggal mulai
+function petaLama(c, reports) {
   const per = perOf(c), rs = reports.filter(r => r.classId === c.id).sort((a, b) => a.date.localeCompare(b.date));
   const d0 = tanggalPertemuan(c, 1)[0], pre = rs.filter(r => r.date < d0), post = rs.filter(r => r.date >= d0);
   // laporan sebelum tanggal mulai = siklus-siklus terdahulu
@@ -147,30 +149,62 @@ function peta(c, reports) {
   for (let s = 0; s < siklus; s++) out.push({ k: awal + s, i0: s * per, slots: Array.from({ length: per }, (_, j) => ({ n: j + 1, i: s * per + j, date: isi[s * per + j] ? isi[s * per + j].date : dates[s * per + j], r: isi[s * per + j] })) });
   return { per, all: out, awal };
 }
+function siklusMap(c, reports) {
+  if (c.siklus) return c.siklus;
+  const { all, awal } = petaLama(c, reports), out = {};
+  all.forEach(x => { if (x.k === awal || x.slots.some(t => t.r)) out[x.k] = x.slots.map(t => t.date); });
+  return out;
+}
+// data yang disimpan di kelas; sessionDates/startDate/startCycle mengikuti siklus terakhir (dipakai kalender)
+export function tulisSiklus(map) {
+  const k = Math.max(0, ...Object.keys(map).map(Number)), d = [...(map[k] || [])].sort();
+  return { siklus: map, sessionDates: d, startCycle: k || 1, ...(d.length ? { startDate: d[0] } : {}) };
+}
+export const mingguan = (d, n) => d ? Array.from({ length: n }, (_, i) => geserHari(d, i * 7)) : [];
+// usulan tanggal pertemuan 1 untuk siklus k: menyambung siklus sebelumnya / mendahului siklus sesudahnya, di hari kelasnya
+export function usulTanggal(c, map, k) {
+  const pas = d => geserHari(d, ((+c.day - new Date(d + 'T00:00:00').getDay()) + 10) % 7 - 3), ks = Object.keys(map).map(Number).filter(q => (map[q] || []).length).sort((a, b) => a - b);
+  const pre = ks.filter(q => q < k).pop(), post = ks.find(q => q > k), per = perOf(c);
+  if (pre) { const d = [...map[pre]].sort().pop(); return pas(geserHari(d, 7 + (k - pre - 1) * per * 7)); }
+  if (post) return pas(geserHari([...map[post]].sort()[0], -7 * per * (post - k)));
+  return genSessions(ymd(), c.day, 1)[0];
+}
+// semua siklus kelas: { k, slots: [{ n, i, k, date, r }] }; r = laporan yang mengisi pertemuan itu
+function peta(c, reports) {
+  const map = siklusMap(c, reports), rs = reports.filter(r => r.classId === c.id).sort((a, b) => a.date.localeCompare(b.date));
+  const all = Object.keys(map).map(Number).sort((a, b) => a - b).map(k => ({ k, slots: [...map[k]].sort().map(date => ({ k, date })) }));
+  const lepas = []; rs.forEach(r => { const t = all.flatMap(x => x.slots).find(t => t.date === r.date && !t.r); if (t) t.r = r; else lepas.push(r); });
+  // laporan di luar tanggal siklus mana pun tetap ditampilkan sebagai pertemuan tambahan, jangan sampai hilang
+  lepas.forEach(r => { const x = all.filter(y => y.slots.length && y.slots[0].date <= r.date).pop() || all[0]; if (x) x.slots.push({ k: x.k, date: r.date, r }); });
+  all.forEach(x => x.slots.sort((a, b) => a.date.localeCompare(b.date)).forEach((t, i) => { t.i = i; t.n = i + 1; }));
+  return { all, map };
+}
 // evaluasi siklus (materi & bintang) diisi sekali setelah absen lengkap; disimpan di classes.evals.s<k> = { materials, at, by }
 export const evalOf = (c, k) => (c.evals || {})['s' + k] || null;
 // done = absen lengkap; siap = absen lengkap + evaluasi terisi (dokumen terbuka).
 // Siklus lama yang materinya dulu diisi tiap pertemuan, atau dokumennya sudah dibuat, tetap dianggap siap.
-const bentuk = (x, per, c) => { const reps = x.slots.filter(t => t.r).map(t => t.r), ev = evalOf(c, x.k), done = reps.length >= per, d = docOf(c, x.k);
+const bentuk = (x, c) => { const per = x.slots.length, reps = x.slots.filter(t => t.r).map(t => t.r), ev = evalOf(c, x.k), done = per > 0 && reps.length >= per, d = docOf(c, x.k);
   const siap = done && !!(ev || d.lap || d.inv || reps.every(r => (r.materials || []).length));
   return { k: x.k, slots: x.slots, reps, per, done, siap, ev, mats: ev ? ev.materials || [] : [...new Set(reps.flatMap(r => r.materials || []))], from: reps.length ? reps[0].date : '', until: reps.length ? reps[reps.length - 1].date : '' }; };
 // siklus yang sudah punya laporan
-export function cyclesOf(c, reports) { const { per, all } = peta(c, reports); return all.map(x => bentuk(x, per, c)).filter(x => x.reps.length); }
-// posisi kelas sekarang: siklus berjalan, 4 tanggalnya, dan pertemuan berikutnya yang harus diisi
+export function cyclesOf(c, reports) { return peta(c, reports).all.map(x => bentuk(x, c)).filter(x => x.reps.length); }
+// posisi kelas sekarang. run/next = null bila semua siklusnya sudah terisi (kelas belum dimasukkan ke siklus berikutnya)
 export function cycleState(c, reports) {
-  const { per, all, awal } = peta(c, reports); const cys = all.map(x => bentuk(x, per, c));
-  const run = cys.find(x => x.k >= awal && x.slots.some(t => !t.r)); const next = run.slots.find(t => !t.r);
-  return { cys, per, k: run.k, run, slots: run.slots, filled: run.reps.length, next,
+  const { all, map } = peta(c, reports), cys = all.map(x => bentuk(x, c));
+  const run = cys.find(x => x.slots.some(t => !t.r)) || null, x = run || cys[cys.length - 1] || { k: 0, slots: [], reps: [], per: perOf(c) };
+  return { cys, map, run, k: x.k, per: x.per, slots: x.slots, filled: x.reps.length, next: run ? run.slots.find(t => !t.r) : null,
+    baru: (cys.length ? cys[cys.length - 1].k : 0) + 1, // siklus berikutnya yang bisa dimasuki
     // siklus lengkap paling lama yang laporan/invoicenya belum dibuat
     wait: cys.find(x => x.done && !(docOf(c, x.k).lap && docOf(c, x.k).inv)) || null };
 }
-// geser tanggal satu pertemuan (i = urutan sejak pertemuan pertama); ikut = pertemuan sesudahnya ikut bergeser
-export function geserPertemuan(c, i, baru, ikut) {
-  const dates = tanggalPertemuan(c, Math.ceil((i + 1) / perOf(c)) * perOf(c)); const beda = Math.round((new Date(baru + 'T00:00:00') - new Date(dates[i] + 'T00:00:00')) / 864e5);
-  const out = dates.map((d, j) => j === i ? baru : ikut && j > i ? geserHari(d, beda) : d);
-  if (i > 0 && out[i] <= out[i - 1]) throw new Error('Tanggal harus sesudah pertemuan sebelumnya');
-  if (out[i + 1] && out[i] >= out[i + 1]) throw new Error('Tanggal melewati pertemuan berikutnya. Centang "geser juga pertemuan sesudahnya".');
-  return { sessionDates: out, ...(i === 0 ? { startDate: baru } : {}) };
+// ganti tanggal satu pertemuan di siklusnya; ikut = pertemuan sesudahnya (yang belum diisi) ikut bergeser
+export function geserPertemuan(st, slot, baru, ikut) {
+  const cy = st.cys.find(x => x.k === slot.k), beda = Math.round((new Date(baru + 'T00:00:00') - new Date(slot.date + 'T00:00:00')) / 864e5);
+  const out = cy.slots.map((t, j) => j === slot.i ? baru : ikut && j > slot.i && !t.r ? geserHari(t.date, beda) : t.date);
+  if (slot.i > 0 && out[slot.i] <= out[slot.i - 1]) throw new Error('Tanggal harus sesudah pertemuan sebelumnya');
+  if (out[slot.i + 1] && out[slot.i] >= out[slot.i + 1]) throw new Error('Tanggal melewati pertemuan berikutnya. Centang "Pertemuan sesudahnya ikut bergeser".');
+  const lain = st.cys.find(x => x.k !== cy.k && x.slots.some(t => out.includes(t.date))); if (lain) throw new Error(`Tanggal bentrok dengan siklus ${lain.k}. Ubah dulu di Jadwal → Siklus.`);
+  return tulisSiklus({ ...st.map, [cy.k]: out });
 }
 // tanda dokumen siklus yang sudah dibuat (disimpan di data kelas): { lap: tanggal, inv: tanggal }
 export const docOf = (c, k) => (c.docs || {})['s' + k] || {};
