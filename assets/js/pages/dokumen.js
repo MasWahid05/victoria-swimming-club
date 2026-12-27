@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227h';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227h';
-import { cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227h';
-import { newPdf, imgFmt } from '../export.js?v=20261227h';
-import { terbilang } from './finance.js?v=20261227h';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227i';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227i';
+import { namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227i';
+import { newPdf, imgFmt } from '../export.js?v=20261227i';
+import { terbilang } from './finance.js?v=20261227i';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
@@ -86,7 +86,7 @@ function tabSiklus(box, ctx) {
     out.innerHTML = `<div class="card"><div class="card-h"><h2>Ringkasan ${esc(c.name)} — Siklus ${cy.k}</h2><span class="badge ${cy.done ? 'ok' : 'warn'}">${cy.done ? 'Selesai' : 'Berjalan'} ${cy.reps.length}/${cy.per}</span></div>
       <div class="kv"><div><small>Total pertemuan</small><b>${cy.reps.length}</b></div><div><small>Total kehadiran</small><b>${hadir} siswa-hadir</b></div><div><small>Siswa</small><b>${studs.length}</b></div><div><small>Siswa trial</small><b>${trial}</b></div><div><small>Materi siklus</small><b>${cy.mats.length} materi</b></div><div><small>Foto kegiatan</small><b>${foto} foto</b></div><div><small>Periode</small><b>${tglS(cy.from)} – ${tglS(cy.until)}</b></div></div>
       <div class="list" style="margin-top:1rem">${cy.reps.map((r, i) => `<div class="item"><span class="lvl-num" style="width:38px;height:38px">${i + 1}</span><div class="grow"><div class="t">${tgl(r.date)}</div><div class="s">${(r.presentIds || r.present || []).length} hadir · ${(r.photos || []).length} foto</div></div>${(r.photos || []).length ? '' : `<span class="badge warn">tanpa foto</span>`}</div>`).join('')}</div>
-      <div class="grid2" style="margin-top:1rem"><label class="f"><span>Tanda tangan Management (nama)</span><input id="mn" value="${esc(mgmt().managementName || '')}" placeholder="Nama perwakilan Management"></label><label class="f"><span>Nama pelatih</span><input id="cn" value="${esc(c.coach || S.profile.name)}"></label></div>
+      <div class="grid2" style="margin-top:1rem"><label class="f"><span>Tanda tangan Management (nama)</span><input id="mn" value="${esc(mgmt().managementName || '')}" placeholder="Nama perwakilan Management"></label><label class="f"><span>Nama pelatih</span><input id="cn" value="${esc(namaPelatih(c.coach || S.profile.name))}"></label></div>
       <button class="btn pri block" id="mk" style="margin-top:1rem">${ic('file-down')} Unduh Laporan Management (PDF)</button>
       <div class="row gap" style="margin-top:.6rem"><a class="btn ghost sm" href="#/evaluasi/${c.id}/${cy.k}">${ic('pencil')} Ubah evaluasi</a><a class="btn ghost sm" href="#/dokumen/raport">Lanjut: 2. Raport Siswa ${ic('arrow-right')}</a></div>
       <p class="muted small" style="margin:.5rem 0 0">Isi: sampul Laporan Tanda Selesai + satu halaman per pertemuan (materi, rekap kehadiran, foto kegiatan, tanda tangan pelatih & Management).</p></div>`;
@@ -109,7 +109,7 @@ async function pdfSiklus(c, cy, studs, ctx, o) {
   cy.reps.forEach((r, i) => {
     doc.addPage();
     let yy = band(doc, ['LAPORAN HARIAN KELAS'], `SIKLUS KE-${cy.k} · SESI ${i + 1} DARI ${cy.per}`, `${clubName()} · ${tglP(r.date)}`, logos);
-    yy = infoBox(doc, yy, [['Kelas', c.name], ['Tanggal', tgl(r.date)], ['Pelatih', r.author || o.coach], ['Siklus', `Ke-${cy.k} (${i + 1}/${cy.per} sesi)`]]);
+    yy = infoBox(doc, yy, [['Kelas', c.name], ['Tanggal', tgl(r.date)], ['Pelatih', namaPelatih(r.author || o.coach)], ['Siklus', `Ke-${cy.k} (${i + 1}/${cy.per} sesi)`]]);
     yy = section(doc, yy, 'A. Materi Latihan');
     doc.setFontSize(10); doc.setTextColor(...INK); doc.setFont('helvetica', 'normal');
     // materi berlaku untuk satu siklus; daftar panjang dibagi dua kolom supaya muat satu halaman
@@ -126,7 +126,7 @@ async function pdfSiklus(c, cy, studs, ctx, o) {
     yy = table(doc, yy, ['No', 'Nama Siswa', 'Status'], rows.map((x, k) => [k + 1, x[0], ST_LABEL[x[1]] || x[1]]).concat(r.trial ? [['', r.trial, 'Trial']] : []), { didParseCell: d => { if (d.section === 'body' && d.column.index === 2) d.cell.styles.textColor = d.cell.raw === 'Hadir' ? OK : d.cell.raw === 'Trial' ? BLUE : BAD; } });
     yy = section(doc, yy, 'C. Foto Kegiatan');
     yy = photos(doc, yy, r.photos || [], 4, 44);
-    signs(doc, yy, [{ title: 'Pelatih Renang Victoria Square', img: coachSig(), name: r.author || o.coach }, { title: 'Management Victoria Square', img: mgmt().management, name: o.mgmtName }]);
+    signs(doc, yy, [{ title: 'Pelatih Renang Victoria Square', img: coachSig(), name: namaPelatih(r.author || o.coach) }, { title: 'Management Victoria Square', img: mgmt().management, name: o.mgmtName }]);
   });
   footer(doc, `${clubName()} - Laporan Harian Terkumpul - Dibuat ${tglP(ymd())}`);
   doc.save(`LAPORAN Siklus ${cy.k} ${c.name.replace(/[\\/:*?"<>|]/g, '-')}.pdf`);
@@ -193,7 +193,7 @@ export const periode = cy => { const a = bulan(cy.from.slice(0, 7)), b = bulan(c
 const tglP = d => tgl(d).replace(/^[^,]+, /, '');
 const savedNote = (s, c, cy) => (s.raportNotes || {})[`${c.id}_${cy.k}`];
 export const noteText = (s, c, cy, d) => savedNote(s, c, cy) || autoNote(s, d);
-const coachName = c => c.coach || (role() === 'parent' ? (mgmt().coachName || 'Pelatih') : S.profile.name);
+const coachName = c => namaPelatih(c.coach || (role() === 'parent' ? mgmt().coachName : S.profile.name));
 const raportWa = (s, c, cy, d, note) => [
   `Assalamu'alaikum Bapak/Ibu ${s.parentName || ''} 🙏`, '',
   `Berikut *raport perkembangan ${s.name}* di ${clubName()}:`, '',
@@ -204,7 +204,7 @@ const raportWa = (s, c, cy, d, note) => [
   ...(d.newSkills.length ? ['', '⭐ *Kemampuan baru dikuasai:*', ...d.newSkills.map(k => `• ${k.name}`)] : []),
   ...(d.mats.length ? ['', '📝 *Materi yang dipelajari:*', ...d.mats.slice(0, 8).map((m, i) => `${i + 1}. ${m}`)] : []),
   '', `💬 *Catatan pelatih:* ${note}`, '',
-  'Raport lengkap (PDF) kami lampirkan. Terima kasih 🙏', '', `*${S.profile.name}*`, clubName()
+  'Raport lengkap (PDF) kami lampirkan. Terima kasih 🙏', '', `*${namaPelatih(S.profile.name)}*`, clubName()
 ].join('\n');
 
 // Format sama dengan contoh "Laporan Siklus & Evaluasi Siswa", penilaiannya memakai bintang 1–5
@@ -282,7 +282,7 @@ function tabHonor(box, ctx) {
       <label class="f"><span>No. Invoice</span><input name="no" value="${esc(no)}"></label>
       <label class="f"><span>Tanggal</span><input type="date" name="date" value="${ymd()}"></label>
       <label class="f"><span>Kepada (Management)</span><input name="to" value="${esc(pref.to || inv.to || 'Management Apartemen Victoria Square')}"></label>
-      <label class="f"><span>Nama Pelatih</span><input name="coach" value="${esc(pref.coach || S.profile.name)}"></label>
+      <label class="f"><span>Nama Pelatih</span><input name="coach" value="${esc(namaPelatih(pref.coach || S.profile.name))}"></label>
       <label class="f"><span>Bank</span><input name="bank" value="${esc(pref.bank || inv.bank || '')}" placeholder="CIMB Niaga"></label>
       <label class="f"><span>No. Rekening</span><input name="number" inputmode="numeric" value="${esc(pref.number || inv.number || '')}"></label>
       <label class="f"><span>Atas Nama</span><input name="holder" value="${esc(pref.holder || inv.holder || S.profile.name)}"></label>

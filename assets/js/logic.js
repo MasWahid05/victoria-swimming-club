@@ -1,6 +1,6 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261227h';
-import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227h';
+import { ymd, uid } from './ui.js?v=20261227i';
+import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227i';
 export { susunGaya, perBagian };
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -120,6 +120,9 @@ export const DEFAULT_PROFILE = {
   schedule: [2, 5, 6, 0].flatMap(sesi),
   levels: MATERI.map(({ name, badge }) => ({ name, badge }))
 };
+
+// nama resmi pelatih utama lengkap dengan gelarnya, walau di akun/kelas tertulis singkat; pelatih lain tetap namanya sendiri
+export const namaPelatih = n => { const full = DEFAULT_PROFILE.coachName, b = x => String(x || '').split(',')[0].trim().toLowerCase().replace(/\s+/g, ' '); return !b(n) || b(n) === b(full) ? full : n; };
 
 // ---------- siklus kelas ----------
 // Kelas masuk ke suatu siklus karena dimasukkan pelatih di Jadwal → Siklus: classes.siklus = { nomor: [tanggal pertemuan] }.

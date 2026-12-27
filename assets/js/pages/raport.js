@@ -1,9 +1,9 @@
 // RAPORT ORANG TUA — raport perkembangan anak per siklus: lihat di layar + unduh PDF.
 // Hanya membaca data yang memang boleh dibaca akun orang tua (anaknya sendiri & kelas anaknya).
-import { S, list, get } from '../data.js?v=20261227h';
-import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, bar, stars } from '../ui.js?v=20261227h';
-import { perBagian, starOf, cyclesOf } from '../logic.js?v=20261227h';
-import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261227h';
+import { S, list, get } from '../data.js?v=20261227i';
+import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, bar, stars } from '../ui.js?v=20261227i';
+import { namaPelatih, perBagian, starOf, cyclesOf } from '../logic.js?v=20261227i';
+import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261227i';
 
 const TONE = { H: 'ok', S: 'warn', I: 'warn', A: 'bad' };
 
@@ -45,7 +45,7 @@ export default async function render(root, [kid0]) {
     out.innerHTML = `${jalan}<div class="card">
       <div class="row gap">${avatar(s.name, 'lg')}<div style="flex:1;min-width:160px"><h2 style="margin:0">${esc(s.name)}</h2><div class="muted small">Laporan Siklus & Evaluasi Siswa · Siklus ke-${cy.k}</div></div>
         <button class="btn pri" id="dl">${ic('file-down')} Unduh PDF</button></div>
-      <div class="kv" style="margin-top:1rem"><div><small>Periode</small><b>${esc(periode(cy))}</b></div><div><small>Kehadiran</small><b>${d.nH} dari ${cy.reps.length} sesi (${d.pct}%)</b></div><div><small>Gaya</small><b>${esc(d.lv ? d.lv.name : 'Belum ditetapkan')}</b></div><div><small>Bintang gaya ini</small><b>⭐ ${d.starSum}/${d.starMax}</b></div><div><small>Kelas</small><b>${esc(c.name)}</b></div><div><small>Pelatih</small><b>${esc(c.coach || '-')}</b></div>${d.doneStyles.length ? `<div><small>Gaya yang sudah lulus</small><b>🏅 ${esc(d.doneStyles.join(', '))}</b></div>` : ''}</div>
+      <div class="kv" style="margin-top:1rem"><div><small>Periode</small><b>${esc(periode(cy))}</b></div><div><small>Kehadiran</small><b>${d.nH} dari ${cy.reps.length} sesi (${d.pct}%)</b></div><div><small>Gaya</small><b>${esc(d.lv ? d.lv.name : 'Belum ditetapkan')}</b></div><div><small>Bintang gaya ini</small><b>⭐ ${d.starSum}/${d.starMax}</b></div><div><small>Kelas</small><b>${esc(c.name)}</b></div><div><small>Pelatih</small><b>${esc(namaPelatih(c.coach))}</b></div>${d.doneStyles.length ? `<div><small>Gaya yang sudah lulus</small><b>🏅 ${esc(d.doneStyles.join(', '))}</b></div>` : ''}</div>
     </div>
     <div class="card" style="margin-top:1rem"><h2>Evaluasi Kemampuan</h2><p class="muted small">${d.latih.length} kemampuan dilatih pada siklus ini. 1 = baru mencoba, 3 = bisa dengan bantuan, 5 = sudah menguasai.</p>${d.latih.map(baris).join('') || '<p class="muted small">Belum ada kemampuan yang dinilai.</p>'}</div>
     <div class="cols even" style="margin-top:1rem">
