@@ -1,26 +1,29 @@
 // UBAH & HAPUS — membetulkan pertemuan/siklus yang sudah tersimpan. Setiap aksi ditulis sekaligus (atomik), jadi tidak pernah tersimpan setengah.
-import { get, list, sekaligus } from '../data.js?v=20261227n';
-import { $, ic, toast, modal, confirmDlg, busy, tgl, tglP, ymd } from '../ui.js?v=20261227n';
-import { tulisSiklus } from '../logic.js?v=20261227n';
+import { get, list, sekaligus } from '../data.js?v=20261227o';
+import { $, ic, toast, modal, confirmDlg, busy, tgl, tglP, ymd } from '../ui.js?v=20261227o';
+import { tulisSiklus, mingguan } from '../logic.js?v=20261227o';
 
 const idAbsen = (c, d) => `${c.id}_${d}`;
 const tanpa = (o, ks) => { const x = { ...(o || {}) }; ks.forEach(k => delete x[k]); return x; };
 
-// st = cycleState; k = nomor siklus sekarang; ke = nomor baru; baru[i] = tanggal baru pertemuan ke-i. Urutan pertemuan mengikuti tanggalnya.
-export function cekSiklus(st, k, ke, baru) {
-  const y = st.cys.find(x => x.k === k);
+// st = cycleState; k = nomor siklus sekarang; ke = nomor baru; baru[i] = tanggal baru pertemuan ke-i (null = pertemuan dibuang),
+// tanggal lebihnya = pertemuan tambahan. Urutan pertemuan mengikuti tanggalnya.
+export function cekSiklus(st, k, ke, semua) {
+  const y = st.cys.find(x => x.k === k), baru = semua.filter(d => d !== null);
+  if (!baru.length) return 'Minimal satu pertemuan';
+  if (y.slots.some((t, i) => t.r && semua[i] === null)) return 'Hapus dulu isi absennya sebelum membuang pertemuan';
   if (!ke || ke < 1 || ke > 99) return 'Nomor siklus belum benar';
   if (baru.some(d => !d)) return 'Semua tanggal harus diisi';
   if (ke !== k && st.map[ke]) return `Kelas ini sudah ada di siklus ${ke}`;
   if (new Set(baru).size < baru.length) return 'Ada dua pertemuan dengan tanggal yang sama';
   const lain = st.cys.find(x => x.k !== k && x.slots.some(t => baru.includes(t.date))); if (lain) return `Ada tanggal yang sudah dipakai di siklus ${lain.k}`;
-  if (y.slots.some((t, i) => t.r && baru[i] > ymd())) return 'Pertemuan yang absennya sudah diisi tidak bisa dipindah ke tanggal yang belum tiba';
+  if (y.slots.some((t, i) => t.r && semua[i] > ymd())) return 'Pertemuan yang absennya sudah diisi tidak bisa dipindah ke tanggal yang belum tiba';
   return '';
 }
 
 export async function simpanSiklus(c, st, k, ke, baru) {
-  const y = st.cys.find(x => x.k === k), map = tanpa(st.map, [k]); map[ke] = [...baru].sort();
-  const pindah = y.slots.map((t, i) => ({ t, d: baru[i] })).filter(x => x.t.date !== x.d);
+  const y = st.cys.find(x => x.k === k), map = tanpa(st.map, [k]); map[ke] = baru.filter(d => d !== null).sort();
+  const pindah = y.slots.map((t, i) => ({ t, d: baru[i] })).filter(x => x.t.date !== x.d && !(x.d === null && x.t.r));
   const patch = { ...tulisSiklus(map), ganti: tanpa(c.ganti, pindah.map(x => x.t.date)) }, ops = [];
   // absen disimpan per tanggal → salin ke tanggal baru, lalu hapus yang lama (semua dibaca dulu, jadi tanggal boleh saling bertukar)
   const isi = pindah.filter(x => x.t.r), absen = await Promise.all(isi.map(x => get('attendance', idAbsen(c, x.t.date))));
@@ -34,6 +37,17 @@ export async function simpanSiklus(c, st, k, ke, baru) {
     Object.assign(patch, { docs: geser(c.docs, 's' + k, 's' + ke), evals: geser(c.evals, 's' + k, 's' + ke) });
   }
   await sekaligus([...ops, ['update', 'classes', c.id, patch]]); Object.assign(c, patch);
+}
+
+// tambah satu pertemuan ke siklus (jumlah pertemuan per siklus bebas, tidak harus 4)
+export function tambahPertemuan(c, st, k, selesai) {
+  const y = st.cys.find(x => x.k === k), ada = y.slots.map(t => t.date), usul = mingguan([...ada].sort().pop() || ymd(), 2)[1];
+  const m = modal({ title: `Tambah pertemuan · ${c.name}`, body: `<form class="form" id="tf"><p class="small" style="margin:0">Siklus ${k} sekarang ${ada.length} pertemuan.${y.done ? ' Evaluasi yang sudah diisi tetap ada; laporan dan raport terbuka lagi setelah absen pertemuan tambahan ini diisi.' : ''}</p><label class="f"><span>Tanggal pertemuan tambahan</span><input type="date" name="t" value="${usul}" required></label><p class="small" id="tk" style="margin:0" role="status"></p></form>`,
+    foot: `<button class="btn ghost" data-x>Batal</button><button class="btn pri" id="tg">${ic('plus')} Tambah</button>` });
+  const f = $('#tf', m.el), kt = $('#tk', m.el);
+  const cek = () => { const d = [...ada, f.t.value], x = cekSiklus(st, k, k, d); kt.textContent = x || `Jadwal siklus ${k} menjadi: ` + [...d].sort().map(tglP).join(' · '); kt.style.color = x ? 'var(--bad)' : ''; return !x; };
+  f.t.oninput = cek; cek(); f.onsubmit = e => { e.preventDefault(); $('#tg', m.el).click(); };
+  $('#tg', m.el).onclick = e => { if (cek()) busy(e.currentTarget, async () => { const t = f.t.value; await simpanSiklus(c, st, k, k, [...ada, t]); m.close(); toast(`Siklus ${k} menjadi ${ada.length + 1} pertemuan`); selesai(t); }); };
 }
 
 // tanya tanggal baru untuk satu pertemuan yang sudah tersimpan

@@ -1,9 +1,9 @@
 // RAPORT ORANG TUA — raport perkembangan anak per siklus: lihat di layar + unduh PDF.
 // Hanya membaca data yang memang boleh dibaca akun orang tua (anaknya sendiri & kelas anaknya).
-import { S, list, get } from '../data.js?v=20261227n';
-import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, bar, stars } from '../ui.js?v=20261227n';
-import { namaPelatih, perBagian, starOf, cyclesOf } from '../logic.js?v=20261227n';
-import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261227n';
+import { S, list, get } from '../data.js?v=20261227o';
+import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, bar, stars } from '../ui.js?v=20261227o';
+import { namaPelatih, perBagian, starOf, cyclesOf } from '../logic.js?v=20261227o';
+import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261227o';
 
 const TONE = { H: 'ok', S: 'warn', I: 'warn', A: 'bad' };
 
@@ -38,7 +38,7 @@ export default async function render(root, [kid0]) {
     const out = $('#ro', root);
     const kc = classes.find(c => c.id === s.classId), run = kc && cyclesOf(kc, reports).pop();
     const jalan = run && !run.siap ? run.done ? `<div class="note" style="margin-bottom:1rem">${ic('hourglass')}<div>Siklus ${run.k} sudah selesai (${run.per} pertemuan). Raportnya terbit setelah pelatih mengisi evaluasi.</div></div>` : `<div class="note" style="margin-bottom:1rem">${ic('lock')}<div>Siklus ${run.k} sedang berjalan: <b>${run.reps.length} dari ${run.per} pertemuan</b>. Raportnya terbit setelah siklus lengkap dan dievaluasi pelatih.</div></div>` : '';
-    if (!cur) { out.innerHTML = jalan || `<div class="card">${empty(`Raport ${s.name} terbit setelah satu siklus latihan (4 pertemuan) selesai dan dievaluasi pelatih.`, 'graduation-cap')}</div>`; paint(); return; }
+    if (!cur) { out.innerHTML = jalan || `<div class="card">${empty(`Raport ${s.name} terbit setelah satu siklus latihan selesai dan dievaluasi pelatih.`, 'graduation-cap')}</div>`; paint(); return; }
     const { c, cy } = cur; const d = raportData(s, c, cy, ctx); const isNew = id => d.newSkills.some(k => k.id === id);
     const baris = k => `<div class="star-row ${k.n === 5 ? 'done' : ''}"><span class="nm">${esc(k.name)}${isNew(k.id) ? ' <span class="badge pri">Baru</span>' : ''}</span>${stars(k.n)}</div>`;
     const [pa, uang, pz] = perpanjangan(s, cy);

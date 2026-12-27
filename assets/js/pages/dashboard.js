@@ -1,7 +1,7 @@
-import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227n';
-import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227n';
-import { isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227n';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227n';
+import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227o';
+import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227o';
+import { isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227o';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227o';
 
 // Beranda staf = satu alur: pendaftar → jadwal → absen tiap pertemuan → evaluasi siklus → dokumen siklus → invoice
 export default async function (root) {
@@ -32,7 +32,7 @@ export default async function (root) {
     ...(admin ? [['Terima pendaftar', regs.length, `${regs.length} orang menunggu diterima`, 'Tidak ada pendaftar baru', '#/students/pendaftar']] : []),
     ['Masukkan ke jadwal', classes.length ? noClass.length : (active.length ? noClass.length : 1), classes.length ? `${noClass.length} siswa belum punya kelas` : 'Belum ada kelas, buat dulu', 'Semua siswa sudah punya kelas', classes.length ? '#/schedule/atur' : '#/schedule'],
     ['Absen & foto tiap pertemuan', isi.length, `${isi.length} kelas menunggu absen`, cls.length ? 'Semua absen sudah diisi' : 'Belum ada kelas', isi.length === 1 ? `#/sesi/${isi[0].c.id}/${isi[0].st.next.date}` : ''],
-    ['Evaluasi siklus', eva.length, `${eva.length} siklus menunggu materi & bintang`, 'Terbuka setelah 4 absen terisi', eva.length ? `#/evaluasi/${eva[0].c.id}/${eva[0].cy.k}` : ''],
+    ['Evaluasi siklus', eva.length, `${eva.length} siklus menunggu materi & bintang`, 'Terbuka setelah semua absen terisi', eva.length ? `#/evaluasi/${eva[0].c.id}/${eva[0].cy.k}` : ''],
     ['Laporan management & raport', lap.length, `${lap.length} siklus lengkap, siap diunduh`, 'Terbuka setelah evaluasi siklus', lap.length ? dok('siklus', lap[0]) : '#/dokumen/siklus'],
     ['Buat invoice', inv.length, `${inv.length} siklus belum diinvoice`, 'Terbuka setelah evaluasi siklus', '#/dokumen/honor']
   ];

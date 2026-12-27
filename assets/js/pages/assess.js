@@ -1,6 +1,6 @@
-import { list, get, update } from '../data.js?v=20261227n';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, bar, stars, DAYS } from '../ui.js?v=20261227n';
-import { perBagian, byOrder, levelOf, nextLevel, progress, isReady, promotionPatch, sortName, starOf, starPatch } from '../logic.js?v=20261227n';
+import { list, get, update } from '../data.js?v=20261227o';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, bar, stars, DAYS } from '../ui.js?v=20261227o';
+import { perBagian, byOrder, levelOf, nextLevel, progress, isReady, promotionPatch, sortName, starOf, starPatch } from '../logic.js?v=20261227o';
 
 // Penilaian bintang di tepi kolam: per tahap (semua siswa) atau per siswa (semua tahap)
 export default async function render(root, [classId]) {

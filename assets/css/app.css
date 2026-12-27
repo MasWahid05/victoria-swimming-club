@@ -442,3 +442,5 @@ button.comp:hover{background:var(--line-2)}
 .sik-isi{padding:.6rem}.sik-isi .card{padding:.85rem}
 .sik-isi .who-row{display:flex;flex-wrap:wrap}.sik-isi .who-row .nm{flex:1 1 calc(100% - 60px);min-width:0}.sik-isi .who-row .pill-btn{flex:1}
 }
+.cyc.pilih .tbp{flex:0 0 38px;background:none;border:1.5px dashed var(--line);color:var(--pri)}.cyc.pilih .tbp:hover{border-color:var(--pri)}
+@media(max-width:600px){.sik .cyc.pilih button:not(.tbp){flex-basis:54px}}

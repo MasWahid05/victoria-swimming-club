@@ -1,14 +1,14 @@
 // JADWAL → TAB SIKLUS: pilih satu siklus, lalu masukkan sendiri kelas yang ikut beserta tanggal pertemuannya.
 // Disimpan di classes.siklus = { '3': ['2026-11-29', …] }.
-import { list, update, isAdmin } from '../data.js?v=20261227n';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261227n';
-import { cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227n';
-import { cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261227n';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227n';
-import { classForm, memberModal } from './schedule.js?v=20261227n';
-import sesi from './sesi.js?v=20261227n';
-import evaluasi from './evaluasi.js?v=20261227n';
-import { unduhDokumen } from './dokumen.js?v=20261227n';
+import { list, update, isAdmin } from '../data.js?v=20261227o';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261227o';
+import { cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227o';
+import { tambahPertemuan, cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261227o';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261227o';
+import { classForm, memberModal } from './schedule.js?v=20261227o';
+import sesi from './sesi.js?v=20261227o';
+import evaluasi from './evaluasi.js?v=20261227o';
+import { unduhDokumen } from './dokumen.js?v=20261227o';
 
 export const tabsJadwal = on => `<div class="tabs" role="tablist">${[['siklus', 'Tabel Siklus', 'refresh-cw'], ['kelas', 'Detail Kelas', 'calendar-days']].map(([k, l, i]) => `<a role="tab" href="#/schedule/${k}" class="${on === k ? 'on' : ''}" aria-selected="${on === k}">${ic(i)} ${l}</a>`).join('')}</div>`;
 
@@ -31,7 +31,7 @@ export async function tabSiklus(root, [, k0, cid0, isi0]) {
     const { c, st, n } = x, y = siklusnya(x), nx = y.slots.find(t => !t.r), on = kini && kini.cid === c.id;
     return `<div class="sik-row ${on ? 'on' : ''}" data-row="${c.id}">
       <div class="sik-nm"><b>${esc(c.name)}</b><small>${DAYS[c.day]} ${esc(c.start)} · ${n} siswa</small></div>
-      <div class="cyc pilih">${y.slots.map(t => `<button type="button" data-b="${t.date}" class="${t.r ? 'on' : t === nx ? 'nx' : ''} ${on && kini.isi === t.date ? 'ini' : ''}" aria-label="${esc(c.name)} pertemuan ${t.n}, ${tglP(t.date)}, ${t.r ? 'sudah diisi' : 'belum diisi'}"><small>${t.r ? '✓' : t.n}</small>${tglP(t.date)}${gantiInfo(c, t.date) ? '<small>pengganti</small>' : ''}</button>`).join('')}</div>
+      <div class="cyc pilih">${y.slots.map(t => `<button type="button" data-b="${t.date}" class="${t.r ? 'on' : t === nx ? 'nx' : ''} ${on && kini.isi === t.date ? 'ini' : ''}" aria-label="${esc(c.name)} pertemuan ${t.n}, ${tglP(t.date)}, ${t.r ? 'sudah diisi' : 'belum diisi'}"><small>${t.r ? '✓' : t.n}</small>${tglP(t.date)}${gantiInfo(c, t.date) ? '<small>pengganti</small>' : ''}</button>`).join('')}<button type="button" class="tbp" data-tp aria-label="Tambah pertemuan ${esc(c.name)}" title="Tambah pertemuan">${ic('plus')}</button></div>
       <div class="sik-ev"><button type="button" class="btn sm ${y.siap ? 'soft' : y.done ? 'pri' : 'ghost'}" data-b="evaluasi" ${y.done ? '' : 'disabled title="Terbuka setelah semua absen terisi"'}>${ic(y.done ? 'star' : 'lock')} Evaluasi${y.siap ? ' ✓' : ''}</button></div>
       <div class="sik-dok">${y.siap ? `<button type="button" class="btn ghost sm" data-d="laporan" title="Unduh Laporan Management (PDF)">${ic('file-down')} Laporan</button><button type="button" class="btn ghost sm" data-d="raport" title="Unduh raport semua siswa (PDF)">${ic('file-down')} Raport</button><a class="btn ghost sm" href="#/dokumen/honor" title="Buka invoice honor">${ic('receipt')} Invoice</a>` : `<span class="muted small">Dokumen terbuka setelah evaluasi</span>`}</div>
       <button type="button" class="icon-btn sik-mn" data-menu aria-label="Kelola ${esc(c.name)}">${ic('ellipsis-vertical')}</button></div>`;
@@ -69,6 +69,7 @@ export async function tabSiklus(root, [, k0, cid0, isi0]) {
     const b = e.target.closest('button'); if (!b || panel.contains(b) || !root.contains(b)) return;
     const row = b.closest('[data-row]'), x = row && cari(row.dataset.row);
     if (b.dataset.b) { const sama = kini && kini.cid === x.c.id && kini.isi === b.dataset.b; if (sama) return tutup(); if (await kotorBoleh()) buka(x.c.id, b.dataset.b); }
+    else if ('tp' in b.dataset) { if (await kotorBoleh()) tambahPertemuan(x.c, x.st, k, d => buka(x.c.id, d)); }
     else if (b.dataset.d) busy(b, () => unduhDokumen(b.dataset.d, x.c.id, k));
     else if (b.dataset.q) { if (!(await kotorBoleh())) return; giliran++; kini = null; k = +b.dataset.q; alamat(); draw(); }
     else if (b.dataset.masuk) { const y = luar().filter(z => z.c.id === b.dataset.masuk); tambah(k, y, again, b.dataset.masuk); }
@@ -78,7 +79,7 @@ export async function tabSiklus(root, [, k0, cid0, isi0]) {
   };
   const menu = async x => {
     if (!(await kotorBoleh())) return; const { c, st } = x, nx = siklusnya(x).slots.find(t => !t.r);
-    const m = modal({ title: c.name, body: `<div class="sik-menu">${[['siswa', 'users', 'Atur siswa di kelas ini'], ['tgl', 'calendar-days', 'Ubah tanggal / nomor siklus'], ...(nx ? [['ganti', 'repeat', 'Ganti hari + pesan ke orang tua']] : []), ['kelas', 'pencil', 'Ubah data kelas'], ['hapus', 'trash-2', `Hapus dari siklus ${k}`]].map(([a, i, l]) => `<button type="button" class="btn ghost block" data-m="${a}" ${a === 'hapus' ? 'style="color:var(--bad)"' : ''}>${ic(i)} ${l}</button>`).join('')}</div>` });
+    const m = modal({ title: c.name, body: `<div class="sik-menu">${[['siswa', 'users', 'Atur siswa di kelas ini'], ['tgl', 'calendar-days', 'Ubah tanggal, jumlah pertemuan, nomor siklus'], ...(nx ? [['ganti', 'repeat', 'Ganti hari + pesan ke orang tua']] : []), ['kelas', 'pencil', 'Ubah data kelas'], ['hapus', 'trash-2', `Hapus dari siklus ${k}`]].map(([a, i, l]) => `<button type="button" class="btn ghost block" data-m="${a}" ${a === 'hapus' ? 'style="color:var(--bad)"' : ''}>${ic(i)} ${l}</button>`).join('')}</div>` });
     m.el.addEventListener('click', async e => {
       const a = (e.target.closest('[data-m]') || { dataset: {} }).dataset.m; if (!a) return; m.close();
       if (a === 'siswa') memberModal(c, students, again); if (a === 'tgl') ubah(x, k, again); if (a === 'kelas') classForm(c, levels, again, classes);
@@ -115,17 +116,27 @@ function tambah(k, luar, again, pilih) {
 
 function ubah({ c, st }, k, again) {
   const y = st.cys.find(z => z.k === k), kosong = !y.reps.length;
+  // baris pertemuan: t = pertemuan yang sudah ada, d = tanggal (null = dibuang)
+  const brs = y.slots.map(t => ({ t, d: t.date }));
   const m = modal({
     title: `${c.name} · siklus ${k}`, body: `<form id="uf" class="form"><label class="f"><span>Nomor siklus</span><input type="number" name="k" min="1" max="99" required value="${k}"></label>
-      ${y.slots.map((t, i) => `<div class="row gap" style="flex-wrap:nowrap;align-items:flex-end"><label class="f" style="flex:1;min-width:0"><span>Pertemuan ${t.n}${t.r ? ' ✓ absen terisi' : ''}</span><input type="date" data-i="${i}" required value="${t.date}" ${t.r ? `max="${ymd()}"` : ''}></label>${t.r ? `<button type="button" class="btn ghost" data-h="${i}" style="color:var(--bad)" aria-label="Hapus isi pertemuan ${t.n}">${ic('trash-2')}</button>` : ''}</div>`).join('')}
-      <p class="muted small" style="margin:0">${kosong ? 'Mengganti pertemuan 1 ikut menggeser pertemuan sesudahnya.' : 'Kalau tanggal diubah, absen dan fotonya ikut pindah. Urutan pertemuan mengikuti tanggalnya. Tombol merah menghapus absen dan foto satu pertemuan.'}</p></form>`,
+      <div id="ub" class="form"></div><button type="button" class="btn soft" id="up">${ic('plus')} Tambah pertemuan</button>
+      <p class="muted small" style="margin:0">${kosong ? 'Mengganti pertemuan 1 ikut menggeser pertemuan sesudahnya.' : 'Kalau tanggal diubah, absen dan fotonya ikut pindah. Urutan pertemuan mengikuti tanggalnya.'} Tombol merah menghapus isi absen; kalau pertemuannya masih kosong, pertemuan itu dibuang dari siklus.</p></form>`,
     foot: `<button class="btn ghost" data-x>Batal</button><button class="btn pri" id="ok">${ic('check')} Simpan</button>`
   });
-  const f = $('#uf', m.el), inp = $$('[data-i]', f);
-  if (kosong) inp[0].onchange = () => mingguan(inp[0].value, inp.length).forEach((d, i) => inp[i].value = d);
-  $$('[data-h]', f).forEach(b => b.onclick = () => busy(b, async () => { if (await hapusPertemuan(c, st, y.slots[+b.dataset.h])) { m.close(); again(); } }));
+  const f = $('#uf', m.el), ada = () => brs.filter(b => b.d !== null);
+  const gambar = () => {
+    $('#ub', f).innerHTML = brs.map((b, i) => b.d === null ? '' : `<div class="row gap" style="flex-wrap:nowrap;align-items:flex-end"><label class="f" style="flex:1;min-width:0"><span>Pertemuan ${ada().indexOf(b) + 1}${b.t && b.t.r ? ' ✓ absen terisi' : b.t ? '' : ' (baru)'}</span><input type="date" data-i="${i}" required value="${b.d}" ${b.t && b.t.r ? `max="${ymd()}"` : ''}></label>${(b.t && b.t.r) || ada().length > 1 ? `<button type="button" class="btn ghost" data-h="${i}" style="color:var(--bad)" aria-label="${b.t && b.t.r ? 'Hapus isi' : 'Buang'} pertemuan ${ada().indexOf(b) + 1}">${ic('trash-2')}</button>` : ''}</div>`).join(''); paint();
+  };
+  gambar();
+  $('#ub', f).onchange = e => { const i = e.target.dataset.i; if (i == null) return; brs[i].d = e.target.value; if (kosong && brs[i] === ada()[0] && e.target.value) { const a = ada(); mingguan(e.target.value, a.length).forEach((d, j) => a[j].d = d); gambar(); } };
+  $('#ub', f).onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; const x = brs[+b.dataset.h];
+    if (x.t && x.t.r) return busy(b, async () => { if (await hapusPertemuan(c, st, x.t)) { m.close(); again(); } });
+    x.t ? x.d = null : brs.splice(+b.dataset.h, 1); gambar(); };
+  $('#up', f).onclick = () => { brs.push({ d: mingguan(ada().map(b => b.d).filter(Boolean).sort().pop() || ymd(), 2)[1] }); gambar(); };
   $('#ok', m.el).onclick = e => {
-    const baru = +f.k.value, d = inp.map(x => x.value), x = cekSiklus(st, k, baru, d); if (x) return toast(x, 'err');
+    $$('[data-i]', f).forEach(x => brs[x.dataset.i].d = x.value);
+    const baru = +f.k.value, d = brs.map(b => b.d), x = cekSiklus(st, k, baru, d); if (x) return toast(x, 'err');
     busy(e.currentTarget, async () => { await simpanSiklus(c, st, k, baru, d); m.close(); toast(`Siklus ${baru} disimpan`); again(baru); });
   };
 }

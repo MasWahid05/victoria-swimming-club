@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227n';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227n';
-import { namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227n';
-import { newPdf, imgFmt } from '../export.js?v=20261227n';
-import { terbilang } from './finance.js?v=20261227n';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227o';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227o';
+import { namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227o';
+import { newPdf, imgFmt } from '../export.js?v=20261227o';
+import { terbilang } from './finance.js?v=20261227o';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
@@ -33,7 +33,7 @@ export default async function render(root, [tab0, cid0, k0]) {
   const admin = isAdmin();
   const TABS = [['siklus', '1. Laporan Management', 'file-text'], ['raport', '2. Raport Siswa', 'graduation-cap'], ['honor', '3. Invoice', 'receipt'], ...(admin ? [['iuran', 'Iuran Orang Tua', 'wallet']] : [])];
   const tab = TABS.some(t => t[0] === tab0) ? tab0 : 'siklus';
-  root.innerHTML = pageHead('Dokumen', 'Terisi otomatis dari absen dan evaluasi siklus. Dokumen terbuka setelah absen 4 pertemuan dan evaluasinya terisi.') +
+  root.innerHTML = pageHead('Dokumen', 'Terisi otomatis dari absen dan evaluasi siklus. Dokumen terbuka setelah semua absen dan evaluasinya terisi.') +
     `<div class="tabs" role="tablist" style="flex-wrap:wrap">${TABS.map(([k, l, i]) => `<a role="tab" href="#/dokumen/${k}" class="${tab === k ? 'on' : ''}">${ic(i)} ${l}</a>`).join('')}</div><div id="db" style="margin-top:1rem"></div>`;
   // salin tanda tangan pemilik ke pengaturan klub (sekali saja) supaya raport di akun orang tua ikut bertanda tangan
   if (admin && S.profile.signature && !(S.settings.signatures || {}).coach) await saveSettings({ signatures: { ...mgmt(), coach: S.profile.signature, coachName: S.profile.name } }).catch(() => { });
@@ -70,7 +70,7 @@ function pickers(box, ctx, onChange, key) {
 
 // semua kelas masih berjalan → tunjukkan kurang berapa pertemuan lagi
 const lockedCard = ctx => { const run = ctx.classes.filter(c => c.status !== 'Selesai').map(c => { const cys = cyclesOf(c, ctx.reports); return { c, cy: cys.find(x => x.done && !x.siap) || cys.pop() }; }).filter(x => x.cy);
-  return `<div class="card">${empty('Belum ada siklus yang lengkap. Isi absen tiap pertemuan dari Beranda. Setelah pertemuan ke-4, isi evaluasi siklusnya, lalu laporan management, raport, dan invoice terbuka.', 'lock')}${run.map(({ c, cy }) => `<div class="row-between small" style="padding:.35rem 0"><span>${esc(c.name)}</span>${cy.done ? `<a class="btn pri sm" href="#/evaluasi/${c.id}/${cy.k}">Isi evaluasi siklus ${cy.k}</a>` : `<b>${cy.reps.length}/${cy.per} pertemuan</b>`}</div>`).join('')}</div>`; };
+  return `<div class="card">${empty('Belum ada siklus yang lengkap. Isi absen tiap pertemuan di Jadwal. Setelah semua absen terisi, isi evaluasi siklusnya, lalu laporan management, raport, dan invoice terbuka.', 'lock')}${run.map(({ c, cy }) => `<div class="row-between small" style="padding:.35rem 0"><span>${esc(c.name)}</span>${cy.done ? `<a class="btn pri sm" href="#/evaluasi/${c.id}/${cy.k}">Isi evaluasi siklus ${cy.k}</a>` : `<b>${cy.reps.length}/${cy.per} pertemuan</b>`}</div>`).join('')}</div>`; };
 // catat bahwa dokumen siklus sudah dibuat, supaya Beranda tahu langkah berikutnya
 async function markDoc(c, k, key) {
   const docs = { ...(c.docs || {}), ['s' + k]: { ...docOf(c, k), [key]: ymd() } };
