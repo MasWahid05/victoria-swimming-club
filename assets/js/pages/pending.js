@@ -1,7 +1,7 @@
 // Pendaftar baru: dari formulir halaman depan (tanpa akun) atau dari akun aplikasi
-import { S, list, add, update, remove, ROLE_LABEL } from '../data.js?v=20261227i';
-import { $$, esc, ic, paint, toast, busy, empty, avatar, modal, tglS, waLink, ymd, rp, confirmDlg, DAYS } from '../ui.js?v=20261227i';
-import { tariffOf } from '../logic.js?v=20261227i';
+import { S, list, add, update, remove, ROLE_LABEL } from '../data.js?v=20261227j';
+import { $$, esc, ic, paint, toast, busy, empty, avatar, modal, tglS, waLink, ymd, rp, confirmDlg, DAYS } from '../ui.js?v=20261227j';
+import { tariffOf } from '../logic.js?v=20261227j';
 
 export default async function render(root) {
   const [regs, users, classes, students] = await Promise.all([list('registrations'), list('users').catch(() => []), list('classes'), list('students')]);

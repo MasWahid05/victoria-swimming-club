@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227i';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227i';
-import { namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227i';
-import { newPdf, imgFmt } from '../export.js?v=20261227i';
-import { terbilang } from './finance.js?v=20261227i';
+import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227j';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227j';
+import { namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227j';
+import { newPdf, imgFmt } from '../export.js?v=20261227j';
+import { terbilang } from './finance.js?v=20261227j';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const HONOR_DEF = { Regular: 150000, Private: 250000, Khusus: 350000 };
@@ -89,7 +89,7 @@ function tabSiklus(box, ctx) {
       <div class="grid2" style="margin-top:1rem"><label class="f"><span>Tanda tangan Management (nama)</span><input id="mn" value="${esc(mgmt().managementName || '')}" placeholder="Nama perwakilan Management"></label><label class="f"><span>Nama pelatih</span><input id="cn" value="${esc(namaPelatih(c.coach || S.profile.name))}"></label></div>
       <button class="btn pri block" id="mk" style="margin-top:1rem">${ic('file-down')} Unduh Laporan Management (PDF)</button>
       <div class="row gap" style="margin-top:.6rem"><a class="btn ghost sm" href="#/evaluasi/${c.id}/${cy.k}">${ic('pencil')} Ubah evaluasi</a><a class="btn ghost sm" href="#/dokumen/raport">Lanjut: 2. Raport Siswa ${ic('arrow-right')}</a></div>
-      <p class="muted small" style="margin:.5rem 0 0">Isi: sampul Laporan Tanda Selesai + satu halaman per pertemuan (materi, rekap kehadiran, foto kegiatan, tanda tangan pelatih & Management).</p></div>`;
+      <p class="muted small" style="margin:.5rem 0 0">Isi: satu halaman Laporan Harian Kelas per pertemuan (materi, rekap kehadiran, foto kegiatan, tanda tangan pelatih & Management).</p></div>`;
     paint();
     $('#mk', out).onclick = e => busy(e.currentTarget, async () => { const mn = $('#mn', out).value.trim(); if (isAdmin() && mn !== (mgmt().managementName || '')) await saveSettings({ signatures: { ...mgmt(), managementName: mn } }).catch(() => { }); await pdfSiklus(c, cy, studs, ctx, { mgmtName: $('#mn', out).value.trim(), coach: $('#cn', out).value.trim() }); await markDoc(c, cy.k, 'lap'); });
   }, 'sk');
@@ -97,17 +97,9 @@ function tabSiklus(box, ctx) {
 
 async function pdfSiklus(c, cy, studs, ctx, o) {
   const [doc, ...logos] = await Promise.all([newPdf(), gambar('assets/img/logo-victoria-swimm.png'), gambar('assets/img/victoria-square.png')]); const W = doc.internal.pageSize.getWidth();
-  const hadir = cy.reps.reduce((t, r) => t + (r.presentIds || r.present || []).length, 0);
-  // sampul
-  const nm = c.name.toUpperCase();
-  let y = section(doc, band(doc, ['LAPORAN TANDA SELESAI', nm.startsWith('KELAS') ? nm : 'KELAS ' + nm], `SIKLUS KE-${cy.k}`, `${clubName()} · ${cy.reps.length} sesi · ${tglP(cy.from)} – ${tglP(cy.until)}`, logos) + 4, 'Ringkasan');
-  [['Total Laporan:', `${cy.reps.length} sesi`], ['Total Kehadiran Tercatat:', `${hadir} siswa-hadir`], ['Total Siswa Trial:', `${cy.reps.filter(r => r.trial).length} siswa`], ['Tanggal Dibuat:', tglP(ymd())]].forEach(([k, v]) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...MUT); doc.text(k, 14, y + 1); doc.setFont('helvetica', 'bold'); doc.setTextColor(...INK); doc.text(v, 64, y + 1); y += 7; });
-  y = section(doc, y + 8, 'Rekap Siklus per Kelas');
-  const rekap = ctx.classes.map(k => ({ k, x: k.id === c.id ? cy : cyclesOf(k, ctx.reports).pop() })).filter(r => r.x && (r.k.id === c.id || r.k.status !== 'Selesai'));
-  y = table(doc, y, ['Nama Kelas', 'Siklus', 'Sesi', 'Sisa', 'Status'], rekap.map(({ k, x }) => [k.name, `Ke-${x.k}`, `${x.reps.length}/${x.per}`, Math.max(0, x.per - x.reps.length), x.done ? 'Selesai/Perpanjangan' : 'Berjalan']), { didParseCell: q => { if (q.section === 'body' && q.column.index === 4) { q.cell.styles.fontStyle = 'bold'; q.cell.styles.textColor = q.cell.raw === 'Berjalan' ? OK : [245, 158, 11]; } } });
   // satu halaman per pertemuan, urut dari sesi 1 sampai sesi terakhir
   cy.reps.forEach((r, i) => {
-    doc.addPage();
+    if (i) doc.addPage();
     let yy = band(doc, ['LAPORAN HARIAN KELAS'], `SIKLUS KE-${cy.k} · SESI ${i + 1} DARI ${cy.per}`, `${clubName()} · ${tglP(r.date)}`, logos);
     yy = infoBox(doc, yy, [['Kelas', c.name], ['Tanggal', tgl(r.date)], ['Pelatih', namaPelatih(r.author || o.coach)], ['Siklus', `Ke-${cy.k} (${i + 1}/${cy.per} sesi)`]]);
     yy = section(doc, yy, 'A. Materi Latihan');

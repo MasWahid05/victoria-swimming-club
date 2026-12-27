@@ -1,9 +1,9 @@
 // JADWAL → TAB SIKLUS: pilih satu siklus, lalu masukkan sendiri kelas yang ikut beserta tanggal pertemuannya.
 // Disimpan di classes.siklus = { '3': ['2026-11-29', …] }.
-import { list, update } from '../data.js?v=20261227i';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tgl, tglP } from '../ui.js?v=20261227i';
-import { cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227i';
-import { gantiInfo } from './gantihari.js?v=20261227i';
+import { list, update } from '../data.js?v=20261227j';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tgl, tglP } from '../ui.js?v=20261227j';
+import { cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261227j';
+import { gantiInfo } from './gantihari.js?v=20261227j';
 
 export const tabsJadwal = on => `<div class="tabs" role="tablist">${[['', 'Kelas', 'calendar-days'], ['siklus', 'Siklus', 'refresh-cw']].map(([k, l, i]) => `<a role="tab" href="#/schedule${k ? '/' + k : ''}" class="${on === k ? 'on' : ''}" aria-selected="${on === k}">${ic(i)} ${l}</a>`).join('')}</div>`;
 
