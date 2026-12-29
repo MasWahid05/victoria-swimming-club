@@ -1,7 +1,7 @@
 // UBAH & HAPUS — membetulkan pertemuan/siklus yang sudah tersimpan. Setiap aksi ditulis sekaligus (atomik), jadi tidak pernah tersimpan setengah.
-import { get, list, sekaligus } from '../data.js?v=20261227t';
-import { $, ic, toast, modal, confirmDlg, busy, tgl, tglP, ymd } from '../ui.js?v=20261227t';
-import { tulisSiklus, mingguan } from '../logic.js?v=20261227t';
+import { get, list, sekaligus } from '../data.js?v=20261230a';
+import { $, ic, toast, modal, confirmDlg, busy, tgl, tglP, ymd } from '../ui.js?v=20261230a';
+import { tulisSiklus, mingguan } from '../logic.js?v=20261230a';
 
 const idAbsen = (c, d) => `${c.id}_${d}`;
 const tanpa = (o, ks) => { const x = { ...(o || {}) }; ks.forEach(k => delete x[k]); return x; };
@@ -34,7 +34,7 @@ export async function simpanSiklus(c, st, k, ke, baru) {
     const geser = (o, a, b) => { const x = tanpa(o, [b]); if (a in x) { x[b] = x[a]; delete x[a]; } return x; };
     const a = `${c.id}_${k}`, b = `${c.id}_${ke}`;
     for (const s of await list('students')) { const p = {}; for (const f of ['raportNotes', 'evals']) if (s[f] && a in s[f]) p[f] = geser(s[f], a, b); if (Object.keys(p).length) ops.push(['update', 'students', s.id, p]); }
-    Object.assign(patch, { docs: geser(c.docs, 's' + k, 's' + ke), evals: geser(c.evals, 's' + k, 's' + ke), libur: geser(c.libur, 's' + k, 's' + ke), keluar: Object.fromEntries(Object.entries(c.keluar || {}).map(([i, q]) => [i, q === k ? ke : q])) });
+    Object.assign(patch, { docs: geser(c.docs, 's' + k, 's' + ke), evals: geser(c.evals, 's' + k, 's' + ke), libur: geser(c.libur, 's' + k, 's' + ke), raportTampil: geser(c.raportTampil, 's' + k, 's' + ke), keluar: Object.fromEntries(Object.entries(c.keluar || {}).map(([i, q]) => [i, q === k ? ke : q])) });
   }
   await sekaligus([...ops, ['update', 'classes', c.id, patch]]); Object.assign(c, patch);
 }
@@ -76,6 +76,6 @@ export async function hapusSiklus(c, st, k) {
   if (!(await confirmDlg(n ? `Hapus siklus ${k} dari ${c.name}? Absen ${n} pertemuan, ${f} foto, dan evaluasi siklus ini ikut terhapus dan tidak bisa dikembalikan. Kelas, siswa, dan bintangnya tetap ada.` : `Keluarkan ${c.name} dari siklus ${k}? Kelas dan siswanya tetap ada.`, n ? 'Hapus siklus' : 'Keluarkan'))) return false;
   const key = `${c.id}_${k}`, ops = y.slots.filter(t => t.r).flatMap(t => [['remove', 'reports', t.r.id], ['remove', 'attendance', idAbsen(c, t.date)]]);
   for (const s of await list('students')) { const p = {}; for (const q of ['raportNotes', 'evals']) if (s[q] && key in s[q]) p[q] = tanpa(s[q], [key]); if (Object.keys(p).length) ops.push(['update', 'students', s.id, p]); }
-  await sekaligus([...ops, ['update', 'classes', c.id, { ...tulisSiklus(tanpa(st.map, [k])), docs: tanpa(c.docs, ['s' + k]), evals: tanpa(c.evals, ['s' + k]), libur: tanpa(c.libur, ['s' + k]), ganti: tanpa(c.ganti, y.slots.map(t => t.date)) }]]);
+  await sekaligus([...ops, ['update', 'classes', c.id, { ...tulisSiklus(tanpa(st.map, [k])), docs: tanpa(c.docs, ['s' + k]), evals: tanpa(c.evals, ['s' + k]), libur: tanpa(c.libur, ['s' + k]), raportTampil: tanpa(c.raportTampil, ['s' + k]), ganti: tanpa(c.ganti, y.slots.map(t => t.date)) }]]);
   toast(n ? `Siklus ${k} dihapus` : 'Kelas dikeluarkan dari siklus'); return true;
 }

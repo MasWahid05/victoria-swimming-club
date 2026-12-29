@@ -1,7 +1,7 @@
 // GANTI HARI — pelatih berhalangan / kolam libur: pindahkan satu pertemuan ke tanggal pengganti
-import { S, update } from '../data.js?v=20261227t';
-import { $, esc, ic, paint, toast, busy, modal, sel, tgl, tglP, copyText, waLink } from '../ui.js?v=20261227t';
-import { geserPertemuan } from '../logic.js?v=20261227t';
+import { S, update } from '../data.js?v=20261230a';
+import { $, esc, ic, paint, toast, busy, modal, sel, tgl, tglP, copyText, waLink } from '../ui.js?v=20261230a';
+import { geserPertemuan } from '../logic.js?v=20261230a';
 
 export const gantiInfo = (c, date) => (c.ganti || {})[date] || null;
 

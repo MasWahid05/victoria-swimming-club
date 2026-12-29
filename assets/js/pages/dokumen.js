@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, saveSettings, isAdmin, role } from '../data.js?v=20261227t';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261227t';
-import { timeSort, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261227t';
-import { newPdf, imgFmt } from '../export.js?v=20261227t';
-import { terbilang } from './finance.js?v=20261227t';
+import { S, list, update, sekaligus, saveSettings, isAdmin, role } from '../data.js?v=20261230a';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261230a';
+import { timeSort, tampilOrtu, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261230a';
+import { newPdf, imgFmt } from '../export.js?v=20261230a';
+import { terbilang } from './finance.js?v=20261230a';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const POTONGAN = 100000; // honor pelatih per siswa = tarif PENGHUNI − potongan, sama untuk semua siswa; selisih tarif non-penghuni masuk Management
@@ -138,14 +138,41 @@ export async function unduhDokumen(jenis, classId, k) {
 }
 
 // ================= 2. RAPORT SISWA (orang tua) =================
-function tabRaport(box, ctx) {
+// centang siklus & kelas yang raportnya boleh dilihat orang tua; langsung tersimpan
+function aturTampil(el, ctx, berubah) {
+  const semua = [...ctx.classes].sort(timeSort).flatMap(c => cyclesOf(c, ctx.reports).filter(x => x.siap).map(cy => ({ id: c.id + '|' + cy.k, c, cy, k: cy.k })));
+  if (!semua.length) return;
+  const ks = [...new Set(semua.map(x => x.k))].sort((a, b) => b - a), di = k => semua.filter(x => x.k === k), admin = isAdmin(), buka = new Set();
+  const simpan = async (xs, on) => {
+    const baru = new Map(); xs.forEach(({ c, k }) => { const m = baru.get(c) || { ...(c.raportTampil || {}) }; if (on) m['s' + k] = true; else delete m['s' + k]; baru.set(c, m); });
+    $$('input', el).forEach(i => i.disabled = true);
+    try { await sekaligus([...baru].map(([c, m]) => ['update', 'classes', c.id, { raportTampil: m }])); baru.forEach((m, c) => { c.raportTampil = m; }); toast(on ? 'Raport tampil di akun orang tua' : 'Raport disembunyikan dari orang tua'); berubah(); }
+    catch (e) { toast('Belum tersimpan: ' + e.message, 'err'); }
+    draw();
+  };
+  const draw = () => {
+    el.innerHTML = `<div class="card"><h2 style="margin-top:0">Tampil di akun orang tua</h2><p class="muted small" style="margin-top:0">Orang tua hanya melihat raport siklus yang dicentang di sini.${admin ? ' Langsung tersimpan.' : ' Hanya admin yang bisa mengubahnya.'}</p>
+      ${ks.map(k => { const xs = di(k), n = xs.filter(x => tampilOrtu(x.c, k)).length; return `<details class="inv-k ort" data-k="${k}" ${buka.has(k) ? 'open' : ''}><summary><input type="checkbox" data-ts="${k}" ${n === xs.length ? 'checked' : ''} ${admin ? '' : 'disabled'} aria-label="Tampilkan raport siklus ${k}"><b>Siklus ${k}</b><span class="badge ${n ? 'ok' : ''}">${n === xs.length ? 'Tampil' : n ? `${n} dari ${xs.length} kelas tampil` : 'Tidak tampil'}</span></summary>
+        ${xs.map(x => `<label class="inv-r"><input type="checkbox" data-tk="${x.id}" ${tampilOrtu(x.c, k) ? 'checked' : ''} ${admin ? '' : 'disabled'}><span class="grow"><b>${esc(x.c.name)}</b><br><small class="muted">${tglS(x.cy.from)} – ${tglS(x.cy.until)}</small></span></label>`).join('')}</details>`; }).join('')}</div>`;
+    $$('.inv-k', el).forEach(d => d.ontoggle = () => d.open ? buka.add(+d.dataset.k) : buka.delete(+d.dataset.k));
+    $$('[data-ts]', el).forEach(e => { const xs = di(+e.dataset.ts), n = xs.filter(x => tampilOrtu(x.c, x.k)).length; e.indeterminate = n > 0 && n < xs.length; e.onchange = () => simpan(xs, n < xs.length); });
+    $$('[data-tk]', el).forEach(e => e.onchange = () => simpan(semua.filter(x => x.id === e.dataset.tk), e.checked));
+    paint();
+  };
+  draw();
+}
+function tabRaport(box0, ctx) {
+  box0.innerHTML = '<div id="tmp"></div><div id="rpt" style="margin-top:1rem"></div>';
+  const box = $('#rpt', box0), status = (c, k) => tampilOrtu(c, k) ? 'Raport siklus ini <b>tampil</b> di akun orang tua (menu <b>Raport</b>).' : 'Raport siklus ini <b>belum tampil</b> di akun orang tua. Centang siklusnya di atas untuk menampilkan.';
+  let kini = null; aturTampil($('#tmp', box0), ctx, () => { const e = $('#rts', box); if (e && kini) e.innerHTML = status(...kini); });
   pickers(box, ctx, (c, cy, out) => {
+    kini = [c, cy.k];
     const studs = cycleStudents(c, cy, ctx.att, ctx.students);
     const noteKey = s => `sp_raport_${c.id}_${cy.k}_${s.id}`;
     // catatan disimpan online di data siswa (terlihat orang tua); catatan lama di perangkat ini tetap terbaca
     const getNote = s => { const on = savedNote(s, c, cy); if (on != null) return on; try { return localStorage.getItem(noteKey(s)) || ''; } catch { return ''; } };
     out.innerHTML = `<div class="card"><div class="card-h"><h2>Raport ${esc(c.name)} — Siklus ${cy.k}</h2><button class="btn pri sm" id="all">${ic('file-down')} Unduh semua (1 PDF)</button></div>
-      <p class="muted small" style="margin-top:0">Raport sudah terbit otomatis di akun orang tua (menu <b>Raport</b>). Catatan pelatih boleh diisi atau dibiarkan. Tombol WA membuka chat orang tua berisi ringkasan raport — lampirkan PDF-nya di WhatsApp.</p>
+      <p class="muted small" style="margin-top:0"><span id="rts">${status(c, cy.k)}</span> Catatan pelatih boleh diisi atau dibiarkan. Tombol WA membuka chat orang tua berisi ringkasan raport — lampirkan PDF-nya di WhatsApp.</p>
       <div class="list">${studs.map(s => { const d = raportData(s, c, cy, ctx); return `<div class="card" style="padding:.8rem"><div class="row gap" style="flex-wrap:nowrap">${avatar(s.name, 'sm')}<div class="grow" style="flex:1;min-width:0"><b>${esc(s.name)}</b><div class="muted small">Hadir ${d.nH}/${cy.reps.length} · ${d.newSkills.length} kemampuan baru · ${esc(d.lv ? `${d.lv.name} ⭐ ${d.starSum}/${d.starMax}` : 'Belum ada gaya')}</div></div></div>
         <label class="f" style="margin-top:.5rem"><span>Catatan pelatih</span><textarea rows="2" data-note="${s.id}" placeholder="${esc(autoNote(s, d))}">${esc(getNote(s))}</textarea></label>
         <div class="row gap" style="margin-top:.5rem"><button class="btn ghost sm" data-pdf="${s.id}">${ic('file-down')} PDF</button>${s.parentPhone ? `<a class="btn wa sm" data-wa="${s.id}" target="_blank" rel="noopener" href="#">${ic('message-circle')} Kirim WA</a>` : '<span class="muted small">Belum ada no. WA orang tua</span>'}</div></div>`; }).join('') || empty('Belum ada siswa tercatat di siklus ini', 'users')}</div><div class="row gap" style="margin-top:.8rem"><a class="btn ghost sm" href="#/invoice">Lanjut: 3. Invoice ${ic('arrow-right')}</a></div></div>`;
@@ -155,7 +182,7 @@ function tabRaport(box, ctx) {
     out.onchange = async e => {
       const id = e.target.dataset.note; if (!id) return; const s = studs.find(x => x.id === id);
       const raportNotes = { ...(s.raportNotes || {}), [`${c.id}_${cy.k}`]: e.target.value.trim() };
-      try { await update('students', id, { raportNotes }); s.raportNotes = raportNotes; toast('Catatan tersimpan & terlihat orang tua'); } catch (er) { toast('Catatan belum tersimpan: ' + er.message, 'err'); }
+      try { await update('students', id, { raportNotes }); s.raportNotes = raportNotes; toast('Catatan tersimpan'); } catch (er) { toast('Catatan belum tersimpan: ' + er.message, 'err'); }
     };
     out.addEventListener('click', e => {
       const p = e.target.closest('[data-pdf]'), w = e.target.closest('[data-wa]');

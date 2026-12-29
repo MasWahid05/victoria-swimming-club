@@ -1,9 +1,9 @@
 // EVALUASI SIKLUS — diisi sekali setelah absen semua pertemuan lengkap: materi → bintang.
 // Hasilnya mengisi Laporan Management, Raport, dan paspor siswa.
-import { S, list, get, update } from '../data.js?v=20261227t';
-import { $, $$, esc, ic, paint, toast, busy, empty, confirmDlg, stars, tglP } from '../ui.js?v=20261227t';
-import { cyclesOf, evalOf, perBagian, byOrder, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261227t';
-import { cycleStudents, statusOf, unduhDokumen } from './dokumen.js?v=20261227t';
+import { S, list, get, update } from '../data.js?v=20261230a';
+import { $, $$, esc, ic, paint, toast, busy, empty, confirmDlg, stars, tglP } from '../ui.js?v=20261230a';
+import { tampilOrtu, cyclesOf, evalOf, perBagian, byOrder, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261230a';
+import { cycleStudents, statusOf, unduhDokumen } from './dokumen.js?v=20261230a';
 
 // opt dari tabel siklus (lihat sesi.js); alamat lama #/evaluasi/… dialihkan ke tabel
 export default async function render(root, [classId, k0], opt = {}) {
@@ -34,7 +34,7 @@ export default async function render(root, [classId, k0], opt = {}) {
   const draw = () => {
     const pilih = comps.filter(k => mats.has(k.name));
     root.innerHTML = `<div class="sik-kepala"><div><h2>Evaluasi siklus ${cy.k} · ${tglP(cy.from)} – ${tglP(cy.until)}</h2>${cy.ev ? `<span class="badge ok">${ic('check')} Sudah tersimpan, bisa diedit</span>` : ''}</div><button type="button" class="icon-btn" id="tt" aria-label="Tutup">${ic('x')}</button></div>
-    ${opt.info && !ubah ? `<div class="note ok" style="margin-bottom:.8rem">${ic('circle-check')}<div style="flex:1"><b>Evaluasi siklus ${cy.k} tersimpan.</b> Raport sudah bisa dilihat orang tua.${opt.info.siap.length ? ` <b>${opt.info.siap.map(esc).join(', ')}</b> sudah bintang 5 di semua tahap; buka paspor siswa untuk membuka gaya berikutnya.` : ''}
+    ${opt.info && !ubah ? `<div class="note ok" style="margin-bottom:.8rem">${ic('circle-check')}<div style="flex:1"><b>Evaluasi siklus ${cy.k} tersimpan.</b> ${tampilOrtu(c, cy.k) ? 'Raport tampil di akun orang tua.' : `Raport belum tampil di akun orang tua, centang siklus ini di <a href="#/dokumen/raport/${c.id}/${cy.k}"><b>Raport Siswa</b></a>.`}${opt.info.siap.length ? ` <b>${opt.info.siap.map(esc).join(', ')}</b> sudah bintang 5 di semua tahap; buka paspor siswa untuk membuka gaya berikutnya.` : ''}
       <div class="row gap" style="margin-top:.6rem"><button type="button" class="btn pri sm" data-un="laporan">${ic('file-down')} Laporan management</button><button type="button" class="btn ghost sm" data-un="raport">${ic('file-down')} Raport semua siswa</button><a class="btn ghost sm" href="#/dokumen/raport/${c.id}/${cy.k}">${ic('send')} Kirim raport ke orang tua</a></div></div></div>` : ''}
 
     <section class="card sec"><h2>Absen ${cy.per} pertemuan ${ic('circle-check')}</h2>

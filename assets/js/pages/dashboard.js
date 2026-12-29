@@ -1,7 +1,7 @@
-import { S, list, get, update, role, isAdmin } from '../data.js?v=20261227t';
-import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261227t';
-import { isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261227t';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261227t';
+import { S, list, get, update, role, isAdmin } from '../data.js?v=20261230a';
+import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261230a';
+import { tampilOrtu, isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261230a';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261230a';
 
 // Beranda staf = satu alur: pendaftar → jadwal → absen tiap pertemuan → evaluasi siklus → dokumen siklus → invoice
 export default async function (root) {
@@ -45,7 +45,7 @@ export default async function (root) {
       ${selesai ? `<div class="cyc-done"><b>Siklus ${cy.k} lengkap</b>
         <a href="#/evaluasi/${c.id}/${cy.k}" class="ok">${ic('circle-check')}<span>Evaluasi materi & bintang</span>${ic('chevron-right')}</a>
         <a href="${dok('siklus', x)}" class="${x.lap ? '' : 'ok'}">${ic(x.lap ? 'file-down' : 'circle-check')}<span>Laporan management</span>${ic('chevron-right')}</a>
-        <a href="${dok('raport', x)}" class="ok">${ic('circle-check')}<span>Raport siswa <small>terbit otomatis</small></span>${ic('chevron-right')}</a>
+        <a href="${dok('raport', x)}" class="ok">${ic('circle-check')}<span>Raport siswa <small>${tampilOrtu(x.c, x.cy.k) ? 'tampil ke orang tua' : 'belum tampil ke orang tua'}</small></span>${ic('chevron-right')}</a>
         <a href="#/invoice" class="${x.inv ? '' : 'ok'}">${ic(x.inv ? 'receipt' : 'circle-check')}<span>Invoice</span>${ic('chevron-right')}</a>
         <button type="button" class="lnk" data-beres="${c.id}" data-k="${cy.k}">Tandai siklus ini sudah beres</button></div>` : ''}
       <div class="row-between small"><b>${st.k ? `Siklus ${st.k} <span class="muted" style="font-weight:500">· ${st.filled}/${st.per} pertemuan</span>` : 'Belum masuk siklus'}</b>${st.next ? `<button type="button" class="lnk2" data-ganti="${c.id}">${ic('repeat')} Ganti hari</button>` : ''}</div>${dots}

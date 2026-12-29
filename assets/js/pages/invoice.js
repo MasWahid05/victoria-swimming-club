@@ -1,3 +1,3 @@
 // MENU INVOICE — centang siklus dan kelas yang sudah selesai, satu invoice per siklus. #/invoice/<siklus>
-import { halamanInvoice } from './dokumen.js?v=20261227t';
+import { halamanInvoice } from './dokumen.js?v=20261230a';
 export default (root, [k]) => halamanInvoice(root, +k || 0);

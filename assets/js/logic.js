@@ -1,6 +1,6 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261227t';
-import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261227t';
+import { ymd, uid } from './ui.js?v=20261230a';
+import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261230a';
 export { susunGaya, perBagian };
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -200,6 +200,9 @@ export function cycleState(c, reports) {
     // siklus lengkap paling lama yang laporan/invoicenya belum dibuat
     wait: cys.find(x => x.done && !(docOf(c, x.k).lap && docOf(c, x.k).inv)) || null };
 }
+// raport siklus k tampil di akun orang tua hanya kalau dicentang admin: classes.raportTampil = { s<k>: true }
+export const tampilOrtu = (c, k) => !!(c.raportTampil || {})['s' + k];
+
 // ---------- peserta siklus ----------
 // classes.libur = { s<k>: [idSiswa] } libur di siklus itu saja; classes.keluar = { idSiswa: k } tidak lanjut mulai siklus k.
 // Kalau status siswanya diaktifkan lagi, catatan keluar tidak berlaku.
