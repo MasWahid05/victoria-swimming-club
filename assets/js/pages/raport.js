@@ -1,11 +1,11 @@
 // RAPORT ORANG TUA — raport perkembangan anak per siklus: lihat di layar + unduh PDF.
 // Orang tua: hanya anaknya sendiri & siklus yang dicentang admin.
 // Admin/pelatih: tampilan yang sama untuk semua siswa, satu per satu, termasuk siklus yang belum ditampilkan (diberi tanda).
-import { S, list, get, isStaff } from '../data.js?v=20261230i';
-import { $, esc, ic, paint, busy, modal, pageHead, empty, sel, tglS, avatar, stars } from '../ui.js?v=20261230i';
-import { tampilOrtu, sortName, namaPelatih, cyclesOf } from '../logic.js?v=20261230i';
-import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261230i';
-import { lihatPdf } from '../pdfview.js?v=20261230i';
+import { S, list, get, isStaff } from '../data.js?v=20261230j';
+import { $, esc, ic, paint, busy, modal, pageHead, empty, sel, tglS, avatar, stars } from '../ui.js?v=20261230j';
+import { tampilOrtu, sortName, namaPelatih, cyclesOf } from '../logic.js?v=20261230j';
+import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261230j';
+import { lihatPdf } from '../pdfview.js?v=20261230j';
 
 const TONE = { H: 'ok', S: 'warn', I: 'warn', A: 'bad' };
 
@@ -71,6 +71,6 @@ export default async function render(root, [kid0, siklus0]) {
     paint();
   };
   draw();
-  // orang tua: setiap membuka menu Raport, tawarkan versi PDF
-  if (!staf && ajak) setTimeout(() => { if (location.hash.startsWith('#/raport') && !$('.modal-bg')) ajak(); }, 350);
+  // setiap membuka halaman raport, tawarkan versi PDF (admin/pelatih melihat popup yang sama dengan orang tua)
+  if (ajak) setTimeout(() => { if (location.hash.startsWith('#/raport') && !$('.modal-bg')) ajak(); }, 350);
 }
