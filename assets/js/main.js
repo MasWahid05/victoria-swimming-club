@@ -1,6 +1,6 @@
 // Kerangka aplikasi: login, menu, router
-import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, gantiSandi, samaNama, POLA_SEMENTARA, add, list, refreshProfile } from './data.js?v=20261230h';
-import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261230h';
+import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, gantiSandi, samaNama, POLA_SEMENTARA, add, list, refreshProfile } from './data.js?v=20261230i';
+import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261230i';
 
 // Menu utama dibuat sesedikit mungkin: 4 tombol + "Lainnya"
 const NAV = [
@@ -34,7 +34,7 @@ function applyTheme() {
 
 function render() {
   const app = $('#app');
-  applyTheme();
+  applyTheme(); if (S.profile || S.error) tutupInfo();
   if (S.error) {
     app.innerHTML = `<div class="auth"><div class="auth-card">${ic('triangle-alert', 'big bad')}<h1>Tidak bisa memuat akun</h1><p class="muted">${esc(errMsg(S.error))}</p><button class="btn pri block" id="lo">Keluar</button></div></div>`;
     $('#lo').onclick = async () => { await logout(); location.reload(); }; paint(); return;
@@ -43,7 +43,7 @@ function render() {
   if (role() === 'pending') return renderPending(app);
   if (S.profile.gantiSandi) return renderGanti(app);
   renderShell(app); route();
-  if (isAdmin() && !selaras) { selaras = true; setTimeout(() => import('./pages/akunortu.js?v=20261230h').then(m => m.selaraskan()).catch(e => console.warn(e)), 4000); }
+  if (isAdmin() && !selaras) { selaras = true; setTimeout(() => import('./pages/akunortu.js?v=20261230i').then(m => m.selaraskan()).catch(e => console.warn(e)), 4000); }
 }
 let selaras = false;
 
@@ -83,6 +83,7 @@ function renderLogin(app, mode = 'login') {
         <button class="btn ghost" data-demo="pending">${ic('hourglass')} Pendaftar baru</button>
       </div>` : `
     <button class="btn google block" id="g">${googleSvg} Lanjut dengan Google</button>
+    <p class="center muted small" style="margin:.5rem 0 0">Khusus admin dan pelatih</p>
     <div class="or"><span>ATAU</span></div>
     <form id="f" class="form">
       ${mode === 'register' ? `<label class="f"><span>Nama lengkap</span><input name="name" required autocomplete="name"></label>` : ''}
@@ -96,6 +97,7 @@ function renderLogin(app, mode = 'login') {
   paint();
   $$('[data-demo]').forEach(b => b.onclick = () => busy(b, async () => { await demoLogin(b.dataset.demo); render(); }));
   if (DEMO) return;
+  if (mode === 'login') infoMasuk();
   $('#g').onclick = e => busy(e.currentTarget, loginGoogle);
   $('#sw').onclick = e => { e.preventDefault(); renderLogin(app, mode === 'login' ? 'register' : 'login'); };
   const fp = $('#fp'); if (fp) fp.onclick = async e => {
@@ -109,6 +111,21 @@ function renderLogin(app, mode = 'login') {
     busy($('#sb'), () => mode === 'login' ? loginEmail(f.email.value, f.pw.value) : registerEmail(f.name.value, f.email.value, f.pw.value));
   };
 }
+// petunjuk cara masuk: muncul sampai "Saya mengerti" dicentang, lalu tidak muncul lagi di perangkat itu
+function infoMasuk() {
+  const K = 'vsc_info_masuk'; try { if (localStorage.getItem(K)) return; } catch { }
+  if ($('#im')) return;
+  const el = document.createElement('div'); el.className = 'modal-bg ganti'; el.id = 'im';
+  el.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="imj"><div class="modal-h"><h3 id="imj">Cara masuk</h3></div>
+    <div class="modal-b"><div class="note">${ic('heart-handshake')}<div><b>Siswa dan orang tua</b><br>Masuk dengan <b>nama anak</b> dan <b>kata sandi</b> yang dikirim admin lewat WhatsApp. Jangan memakai tombol Google.</div></div>
+      <div class="note" style="margin-top:.7rem">${ic('shield-check')}<div><b>Admin dan pelatih</b><br>Tombol <b>Lanjut dengan Google</b> hanya untuk admin dan pelatih.</div></div>
+      <label class="check" style="margin-top:1rem"><input type="checkbox" id="imc"> Saya mengerti</label></div>
+    <div class="modal-f"><button class="btn pri block" id="imo" disabled>Lanjut</button></div></div>`;
+  document.body.appendChild(el); document.body.classList.add('noscroll'); paint();
+  $('#imc').onchange = e => { $('#imo').disabled = !e.target.checked; };
+  $('#imo').onclick = () => { try { localStorage.setItem(K, '1'); } catch { } tutupInfo(); const f = $('#f'); if (f) f.email.focus(); };
+}
+const tutupInfo = () => { const e = $('#im'); if (e) { e.remove(); document.body.classList.remove('noscroll'); } };
 const googleSvg = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 
 // ---------- MENUNGGU PERSETUJUAN ----------
@@ -197,7 +214,7 @@ async function route() {
   const main = $('#main'); const my = ++ticket;
   main.innerHTML = '<div class="loading"><span class="spin"></span></div>';
   try {
-    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261230h`);
+    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261230i`);
     if (my !== ticket) return;
     const box = document.createElement('div'); box.className = 'page';
     await mod.default(box, parts.slice(1), { rerender: () => route() });

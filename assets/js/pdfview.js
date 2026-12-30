@@ -1,5 +1,5 @@
 // Menampilkan PDF langsung di layar (browser HP tidak bisa membuka PDF di dalam halaman, jadi digambar per halaman).
-import { $, esc, ic, paint, toast, loadScript, LIB } from './ui.js?v=20261230h';
+import { $, esc, ic, paint, toast, loadScript, LIB } from './ui.js?v=20261230i';
 
 export async function lihatPdf({ data, unduh }, judul) {
   const el = document.createElement('div'); el.className = 'pdfv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', judul);

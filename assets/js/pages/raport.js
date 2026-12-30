@@ -1,11 +1,11 @@
 // RAPORT ORANG TUA — raport perkembangan anak per siklus: lihat di layar + unduh PDF.
 // Orang tua: hanya anaknya sendiri & siklus yang dicentang admin.
 // Admin/pelatih: tampilan yang sama untuk semua siswa, satu per satu, termasuk siklus yang belum ditampilkan (diberi tanda).
-import { S, list, get, isStaff } from '../data.js?v=20261230h';
-import { $, esc, ic, paint, busy, modal, pageHead, empty, sel, tglS, avatar, stars } from '../ui.js?v=20261230h';
-import { tampilOrtu, sortName, namaPelatih, cyclesOf } from '../logic.js?v=20261230h';
-import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261230h';
-import { lihatPdf } from '../pdfview.js?v=20261230h';
+import { S, list, get, isStaff } from '../data.js?v=20261230i';
+import { $, esc, ic, paint, busy, modal, pageHead, empty, sel, tglS, avatar, stars } from '../ui.js?v=20261230i';
+import { tampilOrtu, sortName, namaPelatih, cyclesOf } from '../logic.js?v=20261230i';
+import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261230i';
+import { lihatPdf } from '../pdfview.js?v=20261230i';
 
 const TONE = { H: 'ok', S: 'warn', I: 'warn', A: 'bad' };
 
