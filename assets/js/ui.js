@@ -71,10 +71,12 @@ export async function busy(btn, fn) {
 export function errMsg(e) {
   const c = e && (e.code || '');
   const map = {
-    'auth/invalid-credential': 'Email atau kata sandi salah.',
+    'auth/invalid-credential': 'Nama anak / email atau kata sandi salah.',
     'auth/wrong-password': 'Kata sandi salah.',
     'auth/user-not-found': 'Akun tidak ditemukan.',
     'auth/email-already-in-use': 'Email sudah terdaftar. Silakan masuk.',
+    'auth/too-many-requests': 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.',
+    'auth/requires-recent-login': 'Demi keamanan, silakan keluar lalu masuk lagi sebelum mengganti kata sandi.',
     'auth/weak-password': 'Kata sandi minimal 6 karakter.',
     'auth/invalid-email': 'Format email tidak valid.',
     'auth/popup-closed-by-user': 'Jendela login ditutup.',

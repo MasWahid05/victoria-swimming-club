@@ -1,7 +1,7 @@
-import { S, list, get, update, role, isAdmin } from '../data.js?v=20261230a';
-import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261230a';
-import { tampilOrtu, isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261230a';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261230a';
+import { S, list, get, update, role, isAdmin } from '../data.js?v=20261230b';
+import { $, $$, busy, confirmDlg, esc, ic, tgl, tglS, tglP, ymd, ym, DAYS, empty, avatar, bar, copyText, waLink, rp } from '../ui.js?v=20261230b';
+import { tampilOrtu, isGaya, cycleState, docOf, isReady, attTally, levelOf, progress, timeSort, tariffOf } from '../logic.js?v=20261230b';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261230b';
 
 // Beranda staf = satu alur: pendaftar → jadwal → absen tiap pertemuan → evaluasi siklus → dokumen siklus → invoice
 export default async function (root) {

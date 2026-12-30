@@ -452,3 +452,4 @@ button.comp:hover{background:var(--line-2)}
 .inv-t{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.7rem;border-top:2px solid var(--line);padding-top:.8rem;margin-top:.3rem}.inv-t div b{display:block;font-size:1.35rem}
 @media(max-width:600px){.inv-t .btn{width:100%}}
 .inv-k.ort{border-top:1px solid var(--line-2);padding:.75rem 0}.inv-k.ort .inv-r:last-child{padding-bottom:0}
+.modal-bg.ganti [hidden]{display:none}

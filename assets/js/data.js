@@ -1,7 +1,7 @@
 // Lapisan data: Firebase (online) atau penyimpanan lokal (Mode Demo)
-import { firebaseConfig } from './config.js?v=20261230a';
-import { uid, ymd } from './ui.js?v=20261230a';
-import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261230a';
+import { firebaseConfig } from './config.js?v=20261230b';
+import { uid, ymd } from './ui.js?v=20261230b';
+import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261230b';
 
 export const DEMO = !firebaseConfig.apiKey || /GANTI/.test(firebaseConfig.apiKey);
 const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -119,12 +119,12 @@ export async function start(cb) {
     if (r) await demoProfile(r);
     cb(); return;
   }
-  const [{ initializeApp }, A, FS] = await Promise.all([import(G + 'firebase-app.js'), import(G + 'firebase-auth.js'), import(G + 'firebase-firestore.js')]);
+  const [{ initializeApp, deleteApp }, A, FS] = await Promise.all([import(G + 'firebase-app.js'), import(G + 'firebase-auth.js'), import(G + 'firebase-firestore.js')]);
   const app = initializeApp(firebaseConfig);
   let db;
   try { db = FS.initializeFirestore(app, { localCache: FS.persistentLocalCache({ tabManager: FS.persistentMultipleTabManager() }) }); }
   catch { db = FS.getFirestore(app); }
-  F = { app, db, fs: FS, fa: A, auth: A.getAuth(app) };
+  F = { app, initializeApp, deleteApp, db, fs: FS, fa: A, auth: A.getAuth(app) };
   A.onAuthStateChanged(F.auth, async u => {
     clearCache(); S.user = u; S.profile = null; S.settings = null; S.error = null;
     if (u) { try { await ensureProfile(u); } catch (e) { console.error(e); S.error = e; } }
@@ -144,7 +144,8 @@ async function ensureProfile(u) {
       r = 'owner';
     } else {
       const inv = await get('invites', email).catch(() => null);
-      if (inv) { r = inv.role; extra = { studentIds: inv.studentIds || [], classIds: inv.classIds || [] }; }
+      if (!inv && email.endsWith('@' + DOMAIN_ORTU)) throw new Error('Kata sandi akun ini sudah diperbarui admin. Silakan keluar, lalu masuk lagi dengan kata sandi yang baru.');
+      if (inv) { r = inv.role; extra = { studentIds: inv.studentIds || [], classIds: inv.classIds || [], ...(inv.idMasuk ? { name: inv.name, idMasuk: inv.idMasuk, gantiSandi: true } : {}) }; }
     }
     p = { name: pendingName || u.displayName || email.split('@')[0], email, phone: '', role: r, studentIds: [], classIds: [], ...extra, createdAt: new Date().toISOString() };
     await set('users', u.uid, p);
@@ -161,7 +162,40 @@ export async function refreshProfile() {
   if (F && F.auth.currentUser) { clearCache(); await ensureProfile(F.auth.currentUser); }
 }
 export async function loginGoogle() { await F.fa.signInWithPopup(F.auth, new F.fa.GoogleAuthProvider()); }
-export async function loginEmail(e, p) { await F.fa.signInWithEmailAndPassword(F.auth, e.trim(), p); }
+// ID orang tua = nama anak. Firebase butuh bentuk email, jadi nama diubah menjadi alamat dalam yang tidak bisa menerima surat.
+// Sandi baru = akun baru bernomor (g2, g3, …); nomor terakhir dicatat di public/masuk dengan kunci teracak, tanpa nama anak.
+const DOMAIN_ORTU = 'ortu.victoria.invalid';
+const ringkas = id => String(id || '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const emailOrtu = (id, g) => `${ringkas(id)}${g > 1 ? '.g' + g : ''}@${DOMAIN_ORTU}`;
+const kunciId = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('vsc-ortu|' + ringkas(id))))].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+const nomorAkun = async id => +(((await get('public', 'masuk').catch(() => null)) || {}).g || {})[await kunciId(id)] || 1;
+export const samaNama = (a, b) => ringkas(a) === ringkas(b);
+export const POLA_SEMENTARA = /^[a-z2-9]{4}-[a-z2-9]{4}$/;
+function sandiAcak() { const A = 'abcdefghjkmnpqrstuvwxyz23456789', o = []; while (o.length < 8) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 248 && o.length < 8) o.push(A[b % 31]); return o.slice(0, 4).join('') + '-' + o.slice(4).join(''); }
+// membuat akun lewat sambungan terpisah, supaya admin tidak ikut keluar dari akunnya
+export async function buatAkunOrtu(id) {
+  if (!ringkas(id)) throw new Error('Nama siswa belum bisa dipakai sebagai ID');
+  const sandi = sandiAcak(), dulu = await get('public', 'masuk'); let g = dulu && dulu.g && dulu.g[await kunciId(id)] || 1, email = emailOrtu(id, g);
+  if (!DEMO) {
+    const A = F.fa, app2 = F.initializeApp(firebaseConfig, 'akun-' + uid());
+    try {
+      const auth2 = A.initializeAuth(app2, { persistence: A.inMemoryPersistence });
+      for (let coba = 0; ; coba++) {
+        email = emailOrtu(id, g);
+        try { await A.createUserWithEmailAndPassword(auth2, email, sandi); break; }
+        catch (e) { if (e.code !== 'auth/email-already-in-use' || coba > 30) throw e; g++; }
+      }
+      await A.signOut(auth2);
+    } finally { await F.deleteApp(app2).catch(() => { }); }
+  }
+  return { email, sandi, tulis: g > 1 ? [['set', 'public', 'masuk', { g: { ...((dulu && dulu.g) || {}), [await kunciId(id)]: g } }]] : [] };
+}
+export async function gantiSandi(baru) {
+  if (!DEMO) await F.fa.updatePassword(F.auth.currentUser, baru);
+  await update('users', S.user.uid, { gantiSandi: false, sandiDiganti: new Date().toISOString() });
+  S.profile = { ...S.profile, gantiSandi: false };
+}
+export async function loginEmail(e, p) { const id = e.trim(); await F.fa.signInWithEmailAndPassword(F.auth, id.includes('@') ? id : emailOrtu(id, await nomorAkun(id)), p); }
 export async function registerEmail(name, e, p) {
   pendingName = name.trim();
   const c = await F.fa.createUserWithEmailAndPassword(F.auth, e.trim(), p);

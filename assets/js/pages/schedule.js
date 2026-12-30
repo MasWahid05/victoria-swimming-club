@@ -1,11 +1,11 @@
-import { S, list, get, add, set, update, remove, sekaligus, isAdmin } from '../data.js?v=20261230a';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261230a';
-import { cycleState, tulisSiklus, byOrder, genSessions, mingguan, timeSort, sortName, ST } from '../logic.js?v=20261230a';
-import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261230a';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261230a';
-import { tabSiklus, tabsJadwal } from './siklus.js?v=20261230a';
-import { blank } from './students.js?v=20261230a';
-import { board, syncSoon } from './kelasboard.js?v=20261230a';
+import { S, list, get, add, set, update, remove, sekaligus, isAdmin } from '../data.js?v=20261230b';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, sel, fd, DAYS, ymd, tgl, tglP, avatar } from '../ui.js?v=20261230b';
+import { cycleState, tulisSiklus, byOrder, genSessions, mingguan, timeSort, sortName, ST } from '../logic.js?v=20261230b';
+import { toIcs, newPdf, pdfHead, pdfTable, savePdf } from '../export.js?v=20261230b';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261230b';
+import { tabSiklus, tabsJadwal } from './siklus.js?v=20261230b';
+import { blank } from './students.js?v=20261230b';
+import { board, syncSoon } from './kelasboard.js?v=20261230b';
 
 export default async function render(root, parts = []) {
   if (!['kelas', 'atur'].includes(parts[0])) return tabSiklus(root, parts);

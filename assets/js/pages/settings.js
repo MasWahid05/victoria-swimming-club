@@ -1,6 +1,6 @@
-import { S, DEMO, get, set, list, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js?v=20261230a';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, fd, compressImage, rp, confirmDlg, uid } from '../ui.js?v=20261230a';
-import { fillTpl, byOrder, DEFAULT_PROFILE, DEFAULT_PROGRAM_DESC } from '../logic.js?v=20261230a';
+import { S, DEMO, get, set, list, update, saveSettings, isAdmin, isStaff, ROLE_LABEL, resetDemo } from '../data.js?v=20261230b';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, fd, compressImage, rp, confirmDlg, uid } from '../ui.js?v=20261230b';
+import { fillTpl, byOrder, DEFAULT_PROFILE, DEFAULT_PROGRAM_DESC } from '../logic.js?v=20261230b';
 
 const TABS = [
   { k: 'profil', l: 'Profil Saya', d: 'Informasi akun & template pesan', i: 'user', all: true },
@@ -29,7 +29,7 @@ async function profil(box) {
   const p = S.profile; const st = S.settings;
   box.innerHTML = `<form id="pf" class="card form grid2"><h2 class="full">Profil Saya</h2>
     <label class="f"><span>Nama lengkap</span><input name="name" required value="${esc(p.name)}"></label>
-    <label class="f"><span>Email</span><input value="${esc(p.email)}" disabled></label>
+    <label class="f"><span>${p.idMasuk ? 'ID masuk' : 'Email'}</span><input value="${esc(p.idMasuk || p.email)}" disabled></label>
     <label class="f"><span>No. telepon</span><input name="phone" inputmode="tel" value="${esc(p.phone || '')}" placeholder="+62 8xx xxxx xxxx"></label>
     <label class="f"><span>Peran</span><input value="${ROLE_LABEL[p.role]}" disabled></label>
     <div class="full"><button class="btn pri" id="ps">${ic('check')} Simpan Perubahan</button></div></form>
@@ -111,7 +111,7 @@ function drawPad(c) {
   return { load, clear: () => { g.clearRect(0, 0, c.width, c.height); dirty = false; }, data: () => dirty ? c.toDataURL('image/png') : '' };
 }
 
-async function pengguna(box) { const { team } = await import('./coaches.js?v=20261230a'); await team(box); }
+async function pengguna(box) { const { team } = await import('./coaches.js?v=20261230b'); await team(box); }
 
 async function kategori(box) {
   const cats = [...(S.settings.categories || [])];

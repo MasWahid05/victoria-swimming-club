@@ -1,6 +1,6 @@
 // Kerangka aplikasi: login, menu, router
-import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, add, list, refreshProfile } from './data.js?v=20261230a';
-import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261230a';
+import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, gantiSandi, samaNama, POLA_SEMENTARA, add, list, refreshProfile } from './data.js?v=20261230b';
+import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261230b';
 
 // Menu utama dibuat sesedikit mungkin: 4 tombol + "Lainnya"
 const NAV = [
@@ -15,6 +15,7 @@ const NAV = [
   { p: 'curriculum', l: 'Kurikulum', i: 'waves', r: 'staff' },
   { p: 'attendance', l: 'Rekap Absen', i: 'clipboard-check', r: 'staff' },
   { p: 'announcements', l: 'Pengumuman', i: 'megaphone', r: 'all' },
+  { p: 'akunortu', l: 'Akun Orang Tua', i: 'key-round', r: 'admin' },
   { p: 'coaches', l: 'Tim Pelatih', i: 'user-cog', r: 'admin' },
   { p: 'settings', l: 'Pengaturan', i: 'settings', r: 'all' }
 ];
@@ -40,7 +41,31 @@ function render() {
   }
   if (!S.profile) return renderLogin(app);
   if (role() === 'pending') return renderPending(app);
+  if (S.profile.gantiSandi) return renderGanti(app);
   renderShell(app); route();
+  if (isAdmin() && !selaras) { selaras = true; setTimeout(() => import('./pages/akunortu.js?v=20261230b').then(m => m.selaraskan()).catch(e => console.warn(e)), 4000); }
+}
+let selaras = false;
+
+// ---------- WAJIB GANTI SANDI (orang tua, pertama kali masuk) ----------
+function renderGanti(app) {
+  const id = S.profile.idMasuk || S.profile.email;
+  app.innerHTML = `<div class="auth"><div class="modal-bg ganti"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="gj">
+    <div class="modal-h"><h3 id="gj">Buat kata sandi sendiri</h3></div>
+    <form id="gf" class="form modal-b"><p class="small" style="margin:0">Selamat datang! ID Anda: <b>${esc(id)}</b>. Sebelum melanjutkan, ganti kata sandi sementara dengan kata sandi buatan sendiri.</p>
+      <input type="text" name="u" autocomplete="username" value="${esc(id)}" hidden>
+      <label class="f"><span>Kata sandi baru (minimal 8 karakter)</span><input name="a" type="password" required minlength="8" autocomplete="new-password"></label>
+      <label class="f"><span>Ulangi kata sandi baru</span><input name="b" type="password" required minlength="8" autocomplete="new-password"></label>
+      <label class="check"><input type="checkbox" id="gl"> Tampilkan kata sandi</label><p class="small" id="ge" role="alert" style="margin:0;color:var(--bad)"></p>
+      <button class="btn pri block" id="gs">Simpan & lanjut</button><button type="button" class="btn ghost block" id="gk">Keluar</button></form></div></div></div>`;
+  paint(); const f = $('#gf');
+  $('#gl').onchange = e => { f.a.type = f.b.type = e.target.checked ? 'text' : 'password'; };
+  $('#gk').onclick = async () => { await logout(); render(); };
+  f.onsubmit = e => {
+    e.preventDefault(); const a = f.a.value, salah = POLA_SEMENTARA.test(a) ? 'Jangan pakai kata sandi dari sistem. Buat yang baru.' : samaNama(a, id) ? 'Kata sandi jangan sama dengan nama anak.' : a !== f.b.value ? 'Kedua kata sandi belum sama.' : '';
+    $('#ge').textContent = salah; if (salah) return;
+    busy($('#gs'), async () => { await gantiSandi(a); toast('Kata sandi baru tersimpan'); location.hash = '#/dashboard'; render(); });
+  };
 }
 
 // ---------- LOGIN ----------
@@ -61,7 +86,7 @@ function renderLogin(app, mode = 'login') {
     <div class="or"><span>ATAU</span></div>
     <form id="f" class="form">
       ${mode === 'register' ? `<label class="f"><span>Nama lengkap</span><input name="name" required autocomplete="name"></label>` : ''}
-      <label class="f"><span>Email</span><input name="email" type="email" required autocomplete="email" placeholder="anda@contoh.com"></label>
+      ${mode === 'login' ? `<label class="f"><span>Nama anak atau email</span><input name="email" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Nama lengkap anak"></label>` : `<label class="f"><span>Email</span><input name="email" type="email" required autocomplete="email" placeholder="anda@contoh.com"></label>`}
       <label class="f"><span class="row-between">Kata sandi ${mode === 'login' ? '<a href="#" id="fp">Lupa kata sandi?</a>' : ''}</span><input name="pw" type="password" required minlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"></label>
       <button class="btn pri block" id="sb">${mode === 'login' ? 'Masuk' : 'Daftar'}</button>
     </form>
@@ -75,7 +100,8 @@ function renderLogin(app, mode = 'login') {
   $('#sw').onclick = e => { e.preventDefault(); renderLogin(app, mode === 'login' ? 'register' : 'login'); };
   const fp = $('#fp'); if (fp) fp.onclick = async e => {
     e.preventDefault(); const em = $('#f').email.value;
-    if (!em) return toast('Isi email dulu, lalu klik "Lupa kata sandi"', 'err');
+    if (!em) return toast('Isi nama anak atau email dulu, lalu klik "Lupa kata sandi"', 'err');
+    if (!em.includes('@')) return modal({ title: 'Lupa kata sandi?', body: '<p style="margin:0">Hubungi admin klub lewat WhatsApp. Admin akan mengirim kata sandi sementara yang baru.</p>', foot: '<button class="btn pri" data-x>Mengerti</button>' });
     try { await resetPassword(em); toast('Tautan reset kata sandi dikirim ke ' + em); } catch (er) { toast(errMsg(er), 'err'); }
   };
   $('#f').onsubmit = e => {
@@ -147,12 +173,12 @@ function renderShell(app) {
   const sheet = () => {
     const rest = items.filter(n => !bottom.includes(n));
     const m = modal({ title: 'Menu', body: `<div class="sheet-grid">${rest.map(n => `<a href="#/${n.p}" data-x>${ic(n.i)}<span>${n.l}</span></a>`).join('')}</div>
-      <div class="sheet-user">${avatar(p.name)}<div><b>${esc(p.name)}</b><small>${ROLE_LABEL[p.role]} · ${esc(p.email)}</small></div><button class="btn ghost sm" id="lo2">${ic('log-out')} Keluar</button></div>` });
+      <div class="sheet-user">${avatar(p.name)}<div><b>${esc(p.name)}</b><small>${ROLE_LABEL[p.role]} · ${esc(p.idMasuk || p.email)}</small></div><button class="btn ghost sm" id="lo2">${ic('log-out')} Keluar</button></div>` });
     $('#lo2', m.el).onclick = () => { m.close(); out(); };
   };
   const more = $('#more'); if (more) more.onclick = sheet;
   $('#um').onclick = () => {
-    const m = modal({ title: 'Akun', body: `<div class="sheet-user">${avatar(p.name)}<div><b>${esc(p.name)}</b><small>${ROLE_LABEL[p.role]} · ${esc(p.email)}</small></div></div><div class="row gap"><a class="btn ghost" href="#/settings" data-x>${ic('settings')} Pengaturan</a><button class="btn danger" id="lo3">${ic('log-out')} Keluar</button></div>` });
+    const m = modal({ title: 'Akun', body: `<div class="sheet-user">${avatar(p.name)}<div><b>${esc(p.name)}</b><small>${ROLE_LABEL[p.role]} · ${esc(p.idMasuk || p.email)}</small></div></div><div class="row gap"><a class="btn ghost" href="#/settings" data-x>${ic('settings')} Pengaturan</a><button class="btn danger" id="lo3">${ic('log-out')} Keluar</button></div>` });
     $('#lo3', m.el).onclick = () => { m.close(); out(); };
   };
 }
@@ -171,7 +197,7 @@ async function route() {
   const main = $('#main'); const my = ++ticket;
   main.innerHTML = '<div class="loading"><span class="spin"></span></div>';
   try {
-    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261230a`);
+    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261230b`);
     if (my !== ticket) return;
     const box = document.createElement('div'); box.className = 'page';
     await mod.default(box, parts.slice(1), { rerender: () => route() });
