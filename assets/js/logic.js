@@ -1,6 +1,6 @@
 // Logika bisnis bersama (level, progres, absensi, template)
-import { ymd, uid } from './ui.js?v=20261230f';
-import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261230f';
+import { ymd, uid } from './ui.js?v=20261230g';
+import { MATERI, VERSI_MATERI, susunGaya, perBagian } from './kurikulum.js?v=20261230g';
 export { susunGaya, perBagian };
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);

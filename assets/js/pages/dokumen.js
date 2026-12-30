@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, sekaligus, saveSettings, isAdmin, role } from '../data.js?v=20261230f';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261230f';
-import { timeSort, tampilOrtu, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261230f';
-import { newPdf, imgFmt } from '../export.js?v=20261230f';
-import { terbilang } from './finance.js?v=20261230f';
+import { S, list, update, sekaligus, saveSettings, isAdmin, role } from '../data.js?v=20261230g';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261230g';
+import { timeSort, tampilOrtu, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261230g';
+import { newPdf, imgFmt } from '../export.js?v=20261230g';
+import { terbilang } from './finance.js?v=20261230g';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const POTONGAN = 100000; // honor pelatih per siswa = tarif PENGHUNI − potongan, sama untuk semua siswa; selisih tarif non-penghuni masuk Management
@@ -230,7 +230,7 @@ const raportWa = (s, c, cy, d, note) => [
   `Berikut *raport perkembangan ${s.name}* di ${clubName()}:`, '',
   `📘 Kelas: ${c.name} (Siklus ${cy.k}, ${tglS(cy.from)} – ${tglS(cy.until)})`,
   `✅ Kehadiran: ${d.nH}/${cy.reps.length} sesi (${d.pct}%)`,
-  `🏊 Sedang belajar: ${d.lv ? `${d.lv.name} — ⭐ ${d.starSum}/${d.starMax} bintang` : '-'}`,
+  `🏊 Sedang belajar: ${d.lv ? d.lv.name : '-'}`,
   ...(d.doneStyles.length ? [`🏅 Sudah dikuasai: ${d.doneStyles.join(', ')}`] : []),
   ...(d.newSkills.length ? ['', '⭐ *Kemampuan baru dikuasai:*', ...d.newSkills.map(k => `• ${k.name}`)] : []),
   ...(d.mats.length ? ['', '📝 *Materi yang dipelajari:*', ...d.mats.slice(0, 8).map((m, i) => `${i + 1}. ${m}`)] : []),
@@ -269,7 +269,6 @@ export async function pdfRaport(studs, c, cy, ctx, noteOf) {
         didParseCell: q => { if (q.column.index % 2) q.cell.text = ['']; }, didDrawCell: q => { if (typeof q.cell.raw === 'number' && q.column.index % 2) pdfStars(doc, q.cell.x + 3.6, q.cell.y + q.cell.height / 2, q.cell.raw); } });
     } else { doc.setFont('times', 'italic'); doc.text('Belum ada kemampuan yang dinilai pada siklus ini.', M, y + 2); y += 5; }
     doc.setFont('times', 'italic'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text('1 bintang = baru mencoba · 3 bintang = bisa dengan bantuan · 5 bintang = sudah menguasai', M, y + 4.5);
-    if (d.lv) { doc.setFont('times', 'bold'); doc.setTextColor(...NAVY); doc.text(`Total ${d.lv.name}: ${d.starSum}/${d.starMax} bintang`, W - M, y + 4.5, { align: 'right' }); }
     y += 4.5;
     // rekap kehadiran
     y = judul(ensure(doc, y + 8.5, 20 + cy.reps.length * 7.5), 'REKAP KEHADIRAN');

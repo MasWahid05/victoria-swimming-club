@@ -1,9 +1,9 @@
 // EVALUASI SIKLUS — diisi sekali setelah absen semua pertemuan lengkap: materi → bintang.
 // Hasilnya mengisi Laporan Management, Raport, dan paspor siswa.
-import { S, list, get, update } from '../data.js?v=20261230f';
-import { $, $$, esc, ic, paint, toast, busy, empty, confirmDlg, stars, tglP } from '../ui.js?v=20261230f';
-import { tampilOrtu, cyclesOf, evalOf, perBagian, byOrder, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261230f';
-import { cycleStudents, statusOf, unduhDokumen } from './dokumen.js?v=20261230f';
+import { S, list, get, update } from '../data.js?v=20261230g';
+import { $, $$, esc, ic, paint, toast, busy, empty, confirmDlg, stars, tglP } from '../ui.js?v=20261230g';
+import { tampilOrtu, cyclesOf, evalOf, perBagian, byOrder, levelOf, isReady, starOf, starPatch } from '../logic.js?v=20261230g';
+import { cycleStudents, statusOf, unduhDokumen } from './dokumen.js?v=20261230g';
 
 // opt dari tabel siklus (lihat sesi.js); alamat lama #/evaluasi/… dialihkan ke tabel
 export default async function render(root, [classId, k0], opt = {}) {
