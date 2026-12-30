@@ -1,6 +1,6 @@
 // Kerangka aplikasi: login, menu, router
-import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, gantiSandi, samaNama, POLA_SEMENTARA, add, list, refreshProfile } from './data.js?v=20261230b';
-import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261230b';
+import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, gantiSandi, samaNama, POLA_SEMENTARA, add, list, refreshProfile } from './data.js?v=20261230c';
+import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261230c';
 
 // Menu utama dibuat sesedikit mungkin: 4 tombol + "Lainnya"
 const NAV = [
@@ -43,7 +43,7 @@ function render() {
   if (role() === 'pending') return renderPending(app);
   if (S.profile.gantiSandi) return renderGanti(app);
   renderShell(app); route();
-  if (isAdmin() && !selaras) { selaras = true; setTimeout(() => import('./pages/akunortu.js?v=20261230b').then(m => m.selaraskan()).catch(e => console.warn(e)), 4000); }
+  if (isAdmin() && !selaras) { selaras = true; setTimeout(() => import('./pages/akunortu.js?v=20261230c').then(m => m.selaraskan()).catch(e => console.warn(e)), 4000); }
 }
 let selaras = false;
 
@@ -197,7 +197,7 @@ async function route() {
   const main = $('#main'); const my = ++ticket;
   main.innerHTML = '<div class="loading"><span class="spin"></span></div>';
   try {
-    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261230b`);
+    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261230c`);
     if (my !== ticket) return;
     const box = document.createElement('div'); box.className = 'page';
     await mod.default(box, parts.slice(1), { rerender: () => route() });

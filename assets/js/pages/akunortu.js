@@ -1,15 +1,15 @@
 // AKUN ORANG TUA — ID masuk = nama anak, sandi sementara dibuat sistem, dikirim admin lewat WhatsApp,
 // lalu wajib diganti orang tua saat pertama masuk (lihat renderGanti di main.js).
-import { S, DEMO, list, update, sekaligus, buatAkunOrtu, isAdmin } from '../data.js?v=20261230b';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, waLink, copyText } from '../ui.js?v=20261230b';
-import { sortName } from '../logic.js?v=20261230b';
+import { S, DEMO, list, update, sekaligus, buatAkunOrtu, isAdmin } from '../data.js?v=20261230c';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, waLink, copyText } from '../ui.js?v=20261230c';
+import { sortName } from '../logic.js?v=20261230c';
 
 const alamat = () => location.origin + location.pathname;
 // kelas yang pernah diikuti anak (supaya raport kelas lamanya tetap terbaca) + kelasnya sekarang
 const kelasAnak = (s, att) => [...new Set([...att.filter(a => (a.records || {})[s.id]).map(a => a.classId), s.classId].filter(Boolean))];
 const sama = (a = [], b = []) => a.length === b.length && a.every(x => b.includes(x));
 
-export const pesanAkun = (s, a) => [`Assalamu'alaikum Bapak/Ibu${s.parentName ? ' ' + s.parentName : ''} 🙏`, '', `Berikut akun untuk melihat raport renang *${s.name}* di ${S.settings.name}:`, '',
+export const pesanAkun = (s, a) => [`Selamat pagi ${/^(ibu|bapak|bpk|pak|bu)\b/i.test(s.parentName || '') ? s.parentName : 'Bapak/Ibu' + (s.parentName ? ' ' + s.parentName : '')} 🙏`, '', `Berikut akun untuk melihat raport renang *${s.name}* di ${S.settings.name}:`, '',
   `🌐 ${alamat()}`, `👤 ID: *${a.id}*`, `🔑 Kata sandi sementara: *${a.sandi}*`, '',
   'Saat pertama masuk, Bapak/Ibu akan diminta membuat kata sandi sendiri. Mohon jangan dibagikan ke orang lain ya. Terima kasih 🙏', S.settings.name].join('\n');
 
