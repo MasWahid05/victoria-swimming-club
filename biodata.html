@@ -10,7 +10,7 @@
 <meta property="og:title" content="Formulir Biodata Siswa — Victoria Swimming Club">
 <meta property="og:description" content="Mohon isi biodata singkat putra/putri Anda. Kurang dari 1 menit.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="assets/img/icon-256.png">
+<meta property="og:image" content="https://victoria-swimming-club.vercel.app/assets/img/icon-256.png">
 <link rel="icon" href="assets/img/icon-256.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -127,7 +127,7 @@ main.wrap{margin-top:-60px;padding-bottom:48px;display:grid;gap:1rem}
 </main>
 
 <script type="module">
-import { firebaseConfig } from './assets/js/config.js?v=20261230c';
+import { firebaseConfig } from './assets/js/config.js?v=20261230d';
 const $ = s => document.querySelector(s);
 const LIVE = firebaseConfig.apiKey && !/GANTI/.test(firebaseConfig.apiKey);
 const key = new URLSearchParams(location.search).get('k') || '';

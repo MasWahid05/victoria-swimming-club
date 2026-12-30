@@ -1,16 +1,16 @@
 // JADWAL → TAB SIKLUS: pilih satu siklus, lalu masukkan sendiri kelas yang ikut beserta tanggal pertemuannya.
 // Disimpan di classes.siklus = { '3': ['2026-11-29', …] }.
-import { list, sekaligus, isAdmin } from '../data.js?v=20261230c';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261230c';
-import { pesertaSiklus, posisiSiklus, cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261230c';
-import { tambahPertemuan, cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261230c';
-import { aturPeserta, barisPeserta, bacaPeserta, tulisPeserta } from './peserta.js?v=20261230c';
-import { syncSoon } from './kelasboard.js?v=20261230c';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261230c';
-import { classForm, memberModal } from './schedule.js?v=20261230c';
-import sesi from './sesi.js?v=20261230c';
-import evaluasi from './evaluasi.js?v=20261230c';
-import { unduhDokumen } from './dokumen.js?v=20261230c';
+import { list, sekaligus, isAdmin } from '../data.js?v=20261230d';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, DAYS, tglP, ymd } from '../ui.js?v=20261230d';
+import { pesertaSiklus, posisiSiklus, cycleState, tulisSiklus, usulTanggal, mingguan, timeSort } from '../logic.js?v=20261230d';
+import { tambahPertemuan, cekSiklus, simpanSiklus, hapusPertemuan, hapusSiklus } from './ubahsiklus.js?v=20261230d';
+import { aturPeserta, barisPeserta, bacaPeserta, tulisPeserta } from './peserta.js?v=20261230d';
+import { syncSoon } from './kelasboard.js?v=20261230d';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261230d';
+import { classForm, memberModal } from './schedule.js?v=20261230d';
+import sesi from './sesi.js?v=20261230d';
+import evaluasi from './evaluasi.js?v=20261230d';
+import { unduhDokumen } from './dokumen.js?v=20261230d';
 
 export const tabsJadwal = on => `<div class="tabs" role="tablist">${[['siklus', 'Tabel Siklus', 'refresh-cw'], ['kelas', 'Detail Kelas', 'calendar-days']].map(([k, l, i]) => `<a role="tab" href="#/schedule/${k}" class="${on === k ? 'on' : ''}" aria-selected="${on === k}">${ic(i)} ${l}</a>`).join('')}</div>`;
 

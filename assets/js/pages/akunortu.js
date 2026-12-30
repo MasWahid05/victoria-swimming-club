@@ -1,10 +1,10 @@
 // AKUN ORANG TUA — ID masuk = nama anak, sandi sementara dibuat sistem, dikirim admin lewat WhatsApp,
 // lalu wajib diganti orang tua saat pertama masuk (lihat renderGanti di main.js).
-import { S, DEMO, list, update, sekaligus, buatAkunOrtu, isAdmin } from '../data.js?v=20261230c';
-import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, waLink, copyText } from '../ui.js?v=20261230c';
-import { sortName } from '../logic.js?v=20261230c';
+import { S, DEMO, list, update, sekaligus, buatAkunOrtu, isAdmin } from '../data.js?v=20261230d';
+import { $, $$, esc, ic, paint, toast, modal, confirmDlg, busy, pageHead, empty, avatar, waLink, copyText } from '../ui.js?v=20261230d';
+import { sortName } from '../logic.js?v=20261230d';
 
-const alamat = () => location.origin + location.pathname;
+const alamat = () => location.origin + location.pathname + '?raport'; // ?raport: alamat baru supaya WhatsApp mengambil kartu gambarnya
 // kelas yang pernah diikuti anak (supaya raport kelas lamanya tetap terbaca) + kelasnya sekarang
 const kelasAnak = (s, att) => [...new Set([...att.filter(a => (a.records || {})[s.id]).map(a => a.classId), s.classId].filter(Boolean))];
 const sama = (a = [], b = []) => a.length === b.length && a.every(x => b.includes(x));

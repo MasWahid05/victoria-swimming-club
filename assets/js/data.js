@@ -1,7 +1,7 @@
 // Lapisan data: Firebase (online) atau penyimpanan lokal (Mode Demo)
-import { firebaseConfig } from './config.js?v=20261230c';
-import { uid, ymd } from './ui.js?v=20261230c';
-import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261230c';
+import { firebaseConfig } from './config.js?v=20261230d';
+import { uid, ymd } from './ui.js?v=20261230d';
+import { defaultLevels, DEFAULT_SETTINGS, genSessions } from './logic.js?v=20261230d';
 
 export const DEMO = !firebaseConfig.apiKey || /GANTI/.test(firebaseConfig.apiKey);
 const G = 'https://www.gstatic.com/firebasejs/10.12.2/';
