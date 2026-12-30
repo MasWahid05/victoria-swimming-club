@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, sekaligus, saveSettings, isAdmin, role } from '../data.js?v=20261230e';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261230e';
-import { timeSort, tampilOrtu, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261230e';
-import { newPdf, imgFmt } from '../export.js?v=20261230e';
-import { terbilang } from './finance.js?v=20261230e';
+import { S, list, update, sekaligus, saveSettings, isAdmin, role } from '../data.js?v=20261230f';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261230f';
+import { timeSort, tampilOrtu, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261230f';
+import { newPdf, imgFmt } from '../export.js?v=20261230f';
+import { terbilang } from './finance.js?v=20261230f';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const POTONGAN = 100000; // honor pelatih per siswa = tarif PENGHUNI − potongan, sama untuk semua siswa; selisih tarif non-penghuni masuk Management
@@ -175,7 +175,7 @@ function tabRaport(box0, ctx) {
       <p class="muted small" style="margin-top:0"><span id="rts">${status(c, cy.k)}</span> Catatan pelatih boleh diisi atau dibiarkan. Tombol WA membuka chat orang tua berisi ringkasan raport — lampirkan PDF-nya di WhatsApp.</p>
       <div class="list">${studs.map(s => { const d = raportData(s, c, cy, ctx); return `<div class="card" style="padding:.8rem"><div class="row gap" style="flex-wrap:nowrap">${avatar(s.name, 'sm')}<div class="grow" style="flex:1;min-width:0"><b>${esc(s.name)}</b><div class="muted small">Hadir ${d.nH}/${cy.reps.length} · ${d.newSkills.length} kemampuan baru · ${esc(d.lv ? `${d.lv.name} ⭐ ${d.starSum}/${d.starMax}` : 'Belum ada gaya')}</div></div></div>
         <label class="f" style="margin-top:.5rem"><span>Catatan pelatih</span><textarea rows="2" data-note="${s.id}" placeholder="${esc(autoNote(s, d))}">${esc(getNote(s))}</textarea></label>
-        <div class="row gap" style="margin-top:.5rem"><button class="btn ghost sm" data-pdf="${s.id}">${ic('file-down')} PDF</button>${s.parentPhone ? `<a class="btn wa sm" data-wa="${s.id}" target="_blank" rel="noopener" href="#">${ic('message-circle')} Kirim WA</a>` : '<span class="muted small">Belum ada no. WA orang tua</span>'}</div></div>`; }).join('') || empty('Belum ada siswa tercatat di siklus ini', 'users')}</div><div class="row gap" style="margin-top:.8rem"><a class="btn ghost sm" href="#/invoice">Lanjut: 3. Invoice ${ic('arrow-right')}</a></div></div>`;
+        <div class="row gap" style="margin-top:.5rem"><a class="btn ghost sm" href="#/raport/${s.id}/${c.id}_${cy.k}">${ic('eye')} Lihat</a><button class="btn ghost sm" data-pdf="${s.id}">${ic('file-down')} PDF</button>${s.parentPhone ? `<a class="btn wa sm" data-wa="${s.id}" target="_blank" rel="noopener" href="#">${ic('message-circle')} Kirim WA</a>` : '<span class="muted small">Belum ada no. WA orang tua</span>'}</div></div>`; }).join('') || empty('Belum ada siswa tercatat di siklus ini', 'users')}</div><div class="row gap" style="margin-top:.8rem"><a class="btn ghost sm" href="#/invoice">Lanjut: 3. Invoice ${ic('arrow-right')}</a></div></div>`;
     paint();
     const noteOf = s => { const t = $(`[data-note="${s.id}"]`, out); return (t && t.value.trim()) || autoNote(s, raportData(s, c, cy, ctx)); };
     out.addEventListener('input', e => { const id = e.target.dataset.note; if (!id) return; const s = studs.find(x => x.id === id); try { localStorage.setItem(noteKey(s), e.target.value); } catch { } });

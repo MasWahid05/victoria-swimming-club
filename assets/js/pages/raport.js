@@ -1,44 +1,47 @@
 // RAPORT ORANG TUA — raport perkembangan anak per siklus: lihat di layar + unduh PDF.
-// Hanya membaca data yang memang boleh dibaca akun orang tua (anaknya sendiri & kelas anaknya).
-import { S, list, get } from '../data.js?v=20261230e';
-import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, bar, stars } from '../ui.js?v=20261230e';
-import { tampilOrtu, namaPelatih, perBagian, starOf, cyclesOf } from '../logic.js?v=20261230e';
-import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261230e';
+// Orang tua: hanya anaknya sendiri & siklus yang dicentang admin.
+// Admin/pelatih: tampilan yang sama untuk semua siswa, satu per satu, termasuk siklus yang belum ditampilkan (diberi tanda).
+import { S, list, get, isStaff } from '../data.js?v=20261230f';
+import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, bar, stars } from '../ui.js?v=20261230f';
+import { tampilOrtu, sortName, namaPelatih, perBagian, starOf, cyclesOf } from '../logic.js?v=20261230f';
+import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261230f';
 
 const TONE = { H: 'ok', S: 'warn', I: 'warn', A: 'bad' };
 
-export default async function render(root, [kid0]) {
-  const cids = (S.profile.classIds || []).slice(0, 30);
+export default async function render(root, [kid0, siklus0]) {
+  const staf = isStaff(), cids = staf ? [] : (S.profile.classIds || []).slice(0, 30);
   const [kidsRaw, levels, classes, att, reports] = await Promise.all([
-    Promise.all((S.profile.studentIds || []).map(id => get('students', id).catch(() => null))),
+    staf ? list('students') : Promise.all((S.profile.studentIds || []).map(id => get('students', id).catch(() => null))),
     list('levels'), list('classes'),
-    cids.length ? list('attendance', [['classId', 'in', cids]]) : [],
-    cids.length ? list('reports', [['classId', 'in', cids]]) : []
+    staf ? list('attendance') : cids.length ? list('attendance', [['classId', 'in', cids]]) : [],
+    staf ? list('reports') : cids.length ? list('reports', [['classId', 'in', cids]]) : []
   ]);
-  const kids = kidsRaw.filter(Boolean);
-  const head = pageHead('Raport Anak', 'Hasil belajar renang per siklus — bisa dilihat di sini atau diunduh sebagai PDF.');
-  if (!kids.length) { root.innerHTML = head + `<div class="card">${empty('Akun Anda belum terhubung dengan data siswa. Hubungi admin atau pelatih.', 'link')}</div>`; return; }
+  const kids = kidsRaw.filter(Boolean); if (staf) kids.sort(sortName);
+  const head = staf ? pageHead('Lihat Raport Siswa', 'Tampilan raport seperti yang dilihat orang tua. Pilih siswa atau tekan panah untuk melihat satu per satu.') : pageHead('Raport Anak', 'Hasil belajar renang per siklus — bisa dilihat di sini atau diunduh sebagai PDF.');
+  if (!kids.length) { root.innerHTML = head + `<div class="card">${empty(staf ? 'Belum ada siswa' : 'Akun Anda belum terhubung dengan data siswa. Hubungi admin atau pelatih.', 'link')}</div>`; return; }
   const ctx = { levels, classes, att, reports };
 
   // siklus lengkap yang mencatat anak ini DAN dicentang admin (Dokumen → Raport Siswa), terbaru di atas
-  const cyclesFor = s => classes.filter(c => cids.includes(c.id)).flatMap(c => cyclesOf(c, reports).map(cy => ({ c, cy })))
-    .filter(({ c, cy }) => cy.siap && tampilOrtu(c, cy.k) && raportData(s, c, cy, ctx).st.some(x => x.v))
+  const cyclesFor = s => classes.filter(c => staf || cids.includes(c.id)).flatMap(c => cyclesOf(c, reports).map(cy => ({ c, cy })))
+    .filter(({ c, cy }) => cy.siap && (staf || tampilOrtu(c, cy.k)) && raportData(s, c, cy, ctx).st.some(x => x.v))
     .sort((a, b) => b.cy.until.localeCompare(a.cy.until));
 
   const st = { kid: kids.some(k => k.id === kid0) ? kid0 : kids[0].id, i: 0 };
+  if (staf && siklus0) st.i = Math.max(0, cyclesFor(kids.find(k => k.id === st.kid)).findIndex(x => `${x.c.id}_${x.cy.k}` === siklus0));
   root.innerHTML = head + `<div class="card form grid2" id="rf"></div><div id="ro" style="margin-top:1rem"></div>`;
 
   const draw = () => {
     const s = kids.find(k => k.id === st.kid); const cys = cyclesFor(s); const cur = cys[st.i];
-    const label = ({ c, cy }) => `Siklus ${cy.k} · ${tglS(cy.from)} – ${tglS(cy.until)}${cids.length > 1 ? ' · ' + c.name : ''}`;
-    $('#rf', root).innerHTML = `<label class="f"><span>Anak</span>${sel('k', kids.map(k => [k.id, k.name]), st.kid, 'id="rk"')}</label>
-      <label class="f"><span>Siklus</span><select id="rc" ${cys.length ? '' : 'disabled'}>${cys.map((x, i) => `<option value="${i}" ${i === st.i ? 'selected' : ''}>${esc(label(x))}</option>`).join('') || '<option>Belum ada</option>'}</select></label>`;
+    const label = ({ c, cy }) => `Siklus ${cy.k} · ${tglS(cy.from)} – ${tglS(cy.until)}${staf || cids.length > 1 ? ' · ' + c.name : ''}${staf && !tampilOrtu(c, cy.k) ? ' · belum tampil' : ''}`;
+    $('#rf', root).innerHTML = `<label class="f"><span>${staf ? 'Siswa' : 'Anak'}</span>${sel('k', kids.map(k => [k.id, k.name]), st.kid, 'id="rk"')}</label>
+      <label class="f"><span>Siklus</span><select id="rc" ${cys.length ? '' : 'disabled'}>${cys.map((x, i) => `<option value="${i}" ${i === st.i ? 'selected' : ''}>${esc(label(x))}</option>`).join('') || '<option>Belum ada</option>'}</select></label>${staf ? `<div class="row-between full"><button type="button" class="btn ghost sm" data-geser="-1">${ic('chevron-left')} Sebelumnya</button><span class="muted small">${kids.indexOf(s) + 1} dari ${kids.length} siswa</span><button type="button" class="btn ghost sm" data-geser="1">Berikutnya ${ic('chevron-right')}</button></div>` : ''}`;
+    root.querySelectorAll('[data-geser]').forEach(b => b.onclick = () => { st.kid = kids[(kids.indexOf(s) + +b.dataset.geser + kids.length) % kids.length].id; st.i = 0; draw(); });
     $('#rk', root).onchange = e => { st.kid = e.target.value; st.i = 0; draw(); };
     $('#rc', root).onchange = e => { st.i = +e.target.value; draw(); };
     const out = $('#ro', root);
     const kc = classes.find(c => c.id === s.classId), run = kc && cyclesOf(kc, reports).pop();
     const jalan = run && !run.siap ? run.done ? `<div class="note" style="margin-bottom:1rem">${ic('hourglass')}<div>Siklus ${run.k} sudah selesai (${run.per} pertemuan). Raportnya terbit setelah pelatih mengisi evaluasi.</div></div>` : `<div class="note" style="margin-bottom:1rem">${ic('lock')}<div>Siklus ${run.k} sedang berjalan: <b>${run.reps.length} dari ${run.per} pertemuan</b>. Raportnya terbit setelah siklus lengkap dan dievaluasi pelatih.</div></div>` : '';
-    const siapkan = run && run.siap && !tampilOrtu(kc, run.k) && raportData(s, kc, run, ctx).st.some(x => x.v) ? `<div class="note" style="margin-bottom:1rem">${ic('hourglass')}<div>Raport siklus ${run.k} sedang disiapkan pelatih dan belum diterbitkan.</div></div>` : '';
+    const siapkan = staf ? cur ? tampilOrtu(cur.c, cur.cy.k) ? `<div class="note ok" style="margin-bottom:1rem">${ic('eye')}<div>Raport ini <b>sudah tampil</b> di akun orang tua.</div></div>` : `<div class="note" style="margin-bottom:1rem">${ic('eye-off')}<div>Raport ini <b>belum tampil</b> di akun orang tua. Centang siklus ${cur.cy.k} · ${esc(cur.c.name)} di <a href="#/dokumen/raport"><b>Dokumen → Raport Siswa</b></a>.</div></div>` : '' : run && run.siap && !tampilOrtu(kc, run.k) && raportData(s, kc, run, ctx).st.some(x => x.v) ? `<div class="note" style="margin-bottom:1rem">${ic('hourglass')}<div>Raport siklus ${run.k} sedang disiapkan pelatih dan belum diterbitkan.</div></div>` : '';
     if (!cur) { out.innerHTML = jalan || siapkan || `<div class="card">${empty(`Raport ${s.name} terbit setelah satu siklus latihan selesai, dievaluasi, dan diterbitkan pelatih.`, 'graduation-cap')}</div>`; paint(); return; }
     const { c, cy } = cur; const d = raportData(s, c, cy, ctx); const isNew = id => d.newSkills.some(k => k.id === id);
     const baris = k => `<div class="star-row ${k.n === 5 ? 'done' : ''}"><span class="nm">${esc(k.name)}${isNew(k.id) ? ' <span class="badge pri">Baru</span>' : ''}</span>${stars(k.n)}</div>`;

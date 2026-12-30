@@ -1,6 +1,6 @@
 // Ekspor: Excel, PDF, Word, kalender
-import { S } from './data.js?v=20261230e';
-import { loadScript, LIB, download, DAYS, pad, ymd, tgl } from './ui.js?v=20261230e';
+import { S } from './data.js?v=20261230f';
+import { loadScript, LIB, download, DAYS, pad, ymd, tgl } from './ui.js?v=20261230f';
 
 export async function toExcel(filename, sheets) {
   await loadScript(LIB.xlsx);

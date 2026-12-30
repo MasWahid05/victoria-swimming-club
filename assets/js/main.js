@@ -1,6 +1,6 @@
 // Kerangka aplikasi: login, menu, router
-import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, gantiSandi, samaNama, POLA_SEMENTARA, add, list, refreshProfile } from './data.js?v=20261230e';
-import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261230e';
+import { start, S, DEMO, isStaff, isAdmin, role, ROLE_LABEL, logout, loginGoogle, loginEmail, registerEmail, resetPassword, demoLogin, gantiSandi, samaNama, POLA_SEMENTARA, add, list, refreshProfile } from './data.js?v=20261230f';
+import { $, $$, esc, ic, paint, toast, modal, busy, errMsg, sel, avatar } from './ui.js?v=20261230f';
 
 // Menu utama dibuat sesedikit mungkin: 4 tombol + "Lainnya"
 const NAV = [
@@ -9,7 +9,7 @@ const NAV = [
   { p: 'schedule', l: 'Jadwal', i: 'calendar-days', r: 'staff', main: true },
   { p: 'dokumen', l: 'Dokumen', i: 'folder-open', r: 'staff', main: true },
   { p: 'invoice', l: 'Invoice', i: 'receipt', r: 'staff' },
-  { p: 'raport', l: 'Raport', i: 'graduation-cap', r: 'parent' },
+  { p: 'raport', l: 'Lihat Raport', i: 'graduation-cap', r: 'all' },
   { p: 'finance', l: 'Keuangan', i: 'wallet', r: 'admin' },
   { p: 'laporan', l: 'Laporan', i: 'file-text', r: 'all' },
   { p: 'curriculum', l: 'Kurikulum', i: 'waves', r: 'staff' },
@@ -24,7 +24,7 @@ const isMain = n => n.main === true;
 const MODULE = { child: 'students' };
 const can = r => r === 'all' || (r === 'staff' && isStaff()) || (r === 'admin' && isAdmin()) || (r === 'parent' && role() === 'parent');
 const navFor = () => NAV.filter(n => can(n.r) && !(role() === 'parent' && ['dashboard', 'raport', 'laporan', 'announcements', 'settings'].indexOf(n.p) < 0));
-const label = n => (role() === 'parent' && n.p === 'dashboard') ? 'Beranda' : n.l;
+const label = n => (role() === 'parent' && n.p === 'dashboard') ? 'Beranda' : (role() === 'parent' && n.p === 'raport') ? 'Raport' : n.l;
 
 function applyTheme() {
   const c = S.settings && S.settings.color;
@@ -43,7 +43,7 @@ function render() {
   if (role() === 'pending') return renderPending(app);
   if (S.profile.gantiSandi) return renderGanti(app);
   renderShell(app); route();
-  if (isAdmin() && !selaras) { selaras = true; setTimeout(() => import('./pages/akunortu.js?v=20261230e').then(m => m.selaraskan()).catch(e => console.warn(e)), 4000); }
+  if (isAdmin() && !selaras) { selaras = true; setTimeout(() => import('./pages/akunortu.js?v=20261230f').then(m => m.selaraskan()).catch(e => console.warn(e)), 4000); }
 }
 let selaras = false;
 
@@ -197,7 +197,7 @@ async function route() {
   const main = $('#main'); const my = ++ticket;
   main.innerHTML = '<div class="loading"><span class="spin"></span></div>';
   try {
-    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261230e`);
+    const mod = await import(`./pages/${MODULE[page] || page}.js?v=20261230f`);
     if (my !== ticket) return;
     const box = document.createElement('div'); box.className = 'page';
     await mod.default(box, parts.slice(1), { rerender: () => route() });
