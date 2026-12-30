@@ -1,10 +1,10 @@
 // ABSEN PERTEMUAN — tiap latihan cukup absen + foto. Materi & bintang diisi sekali per siklus di evaluasi.js
-import { S, list, get, add, set, update } from '../data.js?v=20261230g';
-import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261230g';
-import { cycleState, sortName, pesertaSiklus, posisiSiklus } from '../logic.js?v=20261230g';
-import { gantiHari, gantiInfo } from './gantihari.js?v=20261230g';
-import { ubahTanggal, hapusPertemuan, cekSiklus, simpanSiklus } from './ubahsiklus.js?v=20261230g';
-import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261230g';
+import { S, list, get, add, set, update } from '../data.js?v=20261230h';
+import { $, $$, esc, ic, paint, toast, busy, empty, avatar, tgl, ymd, compressImage, copyText, confirmDlg, modal, waLink, tglP } from '../ui.js?v=20261230h';
+import { cycleState, sortName, pesertaSiklus, posisiSiklus } from '../logic.js?v=20261230h';
+import { gantiHari, gantiInfo } from './gantihari.js?v=20261230h';
+import { ubahTanggal, hapusPertemuan, cekSiklus, simpanSiklus } from './ubahsiklus.js?v=20261230h';
+import { newPdf, pdfHead, pdfTable, savePdf, imgFmt } from '../export.js?v=20261230h';
 
 export const reportText = r => {
   const L = [`*LAPORAN LATIHAN — ${String(S.settings.name || '').toUpperCase()}*`, `${r.className} · ${r.label || tgl(r.date)}`, '', `*Kehadiran (${(r.present || []).length} siswa)*`];

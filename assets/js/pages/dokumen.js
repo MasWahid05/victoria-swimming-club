@@ -1,10 +1,10 @@
 // DOKUMEN — laporan siklus (Management), raport siswa (orang tua), invoice honor pelatih & invoice iuran.
 // Semua dibuat otomatis dari absen & foto tiap pertemuan, evaluasi siklus (materi, bintang), kurikulum, dan keuangan.
-import { S, list, update, sekaligus, saveSettings, isAdmin, role } from '../data.js?v=20261230g';
-import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261230g';
-import { timeSort, tampilOrtu, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261230g';
-import { newPdf, imgFmt } from '../export.js?v=20261230g';
-import { terbilang } from './finance.js?v=20261230g';
+import { S, list, update, sekaligus, saveSettings, isAdmin, role } from '../data.js?v=20261230h';
+import { $, $$, esc, ic, paint, toast, busy, pageHead, empty, sel, confirmDlg, rp, ym, ymd, tgl, tglS, bulan, DAYS, waLink, avatar } from '../ui.js?v=20261230h';
+import { timeSort, tampilOrtu, pesertaSiklus, ditagih, namaPelatih, cyclesOf, docOf, starOf, sortName, tariffOf, residentLabel, cycleNow, byOrder } from '../logic.js?v=20261230h';
+import { newPdf, imgFmt } from '../export.js?v=20261230h';
+import { terbilang } from './finance.js?v=20261230h';
 
 const BLUE = [3, 105, 161], BLUE2 = [2, 132, 199], LIGHT = [236, 246, 253], INK = [15, 27, 45], MUT = [100, 116, 139], OK = [22, 163, 74], BAD = [220, 38, 38];
 const POTONGAN = 100000; // honor pelatih per siswa = tarif PENGHUNI − potongan, sama untuk semua siswa; selisih tarif non-penghuni masuk Management
@@ -268,8 +268,6 @@ export async function pdfRaport(studs, c, cy, ctx, noteOf) {
         columnStyles: { 0: { ...g, cellWidth: IW / 2 - sw, lineWidth: { left: 0.2, top: 0.2, bottom: 0.2 } }, 1: { ...g, cellWidth: sw, lineWidth: { right: 0.2, top: 0.2, bottom: 0.2 } }, 2: { ...g, cellWidth: IW / 2 - sw, lineWidth: { left: 0.2, top: 0.2, bottom: 0.2 } }, 3: { ...g, cellWidth: sw, lineWidth: { right: 0.2, top: 0.2, bottom: 0.2 } } },
         didParseCell: q => { if (q.column.index % 2) q.cell.text = ['']; }, didDrawCell: q => { if (typeof q.cell.raw === 'number' && q.column.index % 2) pdfStars(doc, q.cell.x + 3.6, q.cell.y + q.cell.height / 2, q.cell.raw); } });
     } else { doc.setFont('times', 'italic'); doc.text('Belum ada kemampuan yang dinilai pada siklus ini.', M, y + 2); y += 5; }
-    doc.setFont('times', 'italic'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text('1 bintang = baru mencoba · 3 bintang = bisa dengan bantuan · 5 bintang = sudah menguasai', M, y + 4.5);
-    y += 4.5;
     // rekap kehadiran
     y = judul(ensure(doc, y + 8.5, 20 + cy.reps.length * 7.5), 'REKAP KEHADIRAN');
     y = tabel(y, { head: [['Sesi', 'Tanggal', 'Kelas', 'Status Kehadiran']], body: d.st.map((x, i) => [i + 1, tglP(x.r.date), c.name, ST_LABEL[x.v] || '-']), styles: { halign: 'center' }, headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 20 } },
@@ -291,8 +289,9 @@ export async function pdfRaport(studs, c, cy, ctx, noteOf) {
     const sg = coachSig(); if (sg) { try { ttdGambar(doc, sg, tx, y + 27, 42, 18); } catch { } }
     doc.setFont('times', 'bold'); doc.text(coachName(c), tx, y + 30, { align: 'center' });
   });
-  doc.save(studs.length === 1 ? `Laporan_Siklus_${slug(studs[0].name)}_Siklus${cy.k}_Victoria-Swim.pdf` : `Laporan_Siklus_${slug(c.name)}_Siklus${cy.k}_semua-siswa.pdf`);
-  toast(studs.length === 1 ? 'Raport diunduh' : `${studs.length} raport diunduh dalam 1 PDF`);
+  const nama = studs.length === 1 ? `Laporan_Siklus_${slug(studs[0].name)}_Siklus${cy.k}_Victoria-Swim.pdf` : `Laporan_Siklus_${slug(c.name)}_Siklus${cy.k}_semua-siswa.pdf`;
+  doc.save(nama); toast(studs.length === 1 ? 'Raport diunduh' : `${studs.length} raport diunduh dalam 1 PDF`);
+  return { data: doc.output('arraybuffer'), unduh: () => doc.save(nama) };
 }
 
 // ================= 3. INVOICE HONOR PELATIH (ke Management) =================

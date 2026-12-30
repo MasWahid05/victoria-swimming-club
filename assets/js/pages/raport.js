@@ -1,10 +1,11 @@
 // RAPORT ORANG TUA — raport perkembangan anak per siklus: lihat di layar + unduh PDF.
 // Orang tua: hanya anaknya sendiri & siklus yang dicentang admin.
 // Admin/pelatih: tampilan yang sama untuk semua siswa, satu per satu, termasuk siklus yang belum ditampilkan (diberi tanda).
-import { S, list, get, isStaff } from '../data.js?v=20261230g';
-import { $, esc, ic, paint, busy, toast, pageHead, empty, sel, tglS, avatar, stars } from '../ui.js?v=20261230g';
-import { tampilOrtu, sortName, namaPelatih, cyclesOf } from '../logic.js?v=20261230g';
-import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261230g';
+import { S, list, get, isStaff } from '../data.js?v=20261230h';
+import { $, esc, ic, paint, busy, modal, pageHead, empty, sel, tglS, avatar, stars } from '../ui.js?v=20261230h';
+import { tampilOrtu, sortName, namaPelatih, cyclesOf } from '../logic.js?v=20261230h';
+import { perpanjangan, periode, raportData, pdfRaport, noteText, ST_LABEL } from './dokumen.js?v=20261230h';
+import { lihatPdf } from '../pdfview.js?v=20261230h';
 
 const TONE = { H: 'ok', S: 'warn', I: 'warn', A: 'bad' };
 
@@ -30,6 +31,7 @@ export default async function render(root, [kid0, siklus0]) {
   if (staf && siklus0) st.i = Math.max(0, cyclesFor(kids.find(k => k.id === st.kid)).findIndex(x => `${x.c.id}_${x.cy.k}` === siklus0));
   root.innerHTML = head + `<div class="card form grid2" id="rf"></div><div id="ro" style="margin-top:1rem"></div>`;
 
+  let ajak = null;
   const draw = () => {
     const s = kids.find(k => k.id === st.kid); const cys = cyclesFor(s); const cur = cys[st.i];
     const label = ({ c, cy }) => `Siklus ${cy.k} · ${tglS(cy.from)} – ${tglS(cy.until)}${staf || cids.length > 1 ? ' · ' + c.name : ''}${staf && !tampilOrtu(c, cy.k) ? ' · belum tampil' : ''}`;
@@ -51,14 +53,24 @@ export default async function render(root, [kid0, siklus0]) {
         <button class="btn pri" id="dl">${ic('file-down')} Unduh PDF</button></div>
       <div class="kv" style="margin-top:1rem"><div><small>Periode</small><b>${esc(periode(cy))}</b></div><div><small>Kehadiran</small><b>${d.nH} dari ${cy.reps.length} sesi (${d.pct}%)</b></div><div><small>Gaya</small><b>${esc(d.lv ? d.lv.name : 'Belum ditetapkan')}</b></div><div><small>Kelas</small><b>${esc(c.name)}</b></div><div><small>Pelatih</small><b>${esc(namaPelatih(c.coach))}</b></div>${d.doneStyles.length ? `<div><small>Gaya yang sudah lulus</small><b>🏅 ${esc(d.doneStyles.join(', '))}</b></div>` : ''}</div>
     </div>
-    <div class="card" style="margin-top:1rem"><h2>Evaluasi Kemampuan</h2><p class="muted small">${d.latih.length} kemampuan dilatih pada siklus ini. 1 = baru mencoba, 3 = bisa dengan bantuan, 5 = sudah menguasai.</p>${d.latih.map(baris).join('') || '<p class="muted small">Belum ada kemampuan yang dinilai.</p>'}</div>
+    <div class="card" style="margin-top:1rem"><h2>Evaluasi Kemampuan</h2>${d.latih.map(baris).join('') || '<p class="muted small">Belum ada kemampuan yang dinilai.</p>'}</div>
     <div class="cols even" style="margin-top:1rem">
       <div class="card"><h2>Rekap Kehadiran</h2><div class="list">${d.st.map((x, i) => `<div class="row-between small"><span>Sesi ${i + 1} · ${tglS(x.r.date)}</span><span class="badge ${TONE[x.v] || ''}">${ST_LABEL[x.v] || 'Belum dicatat'}</span></div>`).join('')}</div></div>
       <div class="card"><h2>Evaluasi Pelatih</h2><p style="margin:0">“${esc(noteText(s, c, cy, d))}”</p></div>
     </div>
     ${st.i === 0 && (!run || (run.done && run.k === cy.k)) ? `<div class="note" style="margin-top:1rem;background:var(--warn-s)">${ic('pin')}<div><b>Perpanjangan siklus</b><p class="small" style="margin:.3rem 0 0">${esc(pa)}<b>${esc(uang)}</b>${esc(pz)}</p></div></div>` : ''}`;
-    $('#dl', out).onclick = e => busy(e.currentTarget, () => pdfRaport([s], c, cy, ctx, x => noteText(x, c, cy, d)));
+    // unduh, lalu langsung tampil di layar
+    const unduh = async () => { const h = await pdfRaport([s], c, cy, ctx, x => noteText(x, c, cy, d)); return () => lihatPdf(h, `Raport ${s.name}`); };
+    $('#dl', out).onclick = e => busy(e.currentTarget, async () => (await unduh())());
+    ajak = () => {
+      const m = modal({ title: 'Lihat raport versi PDF', body: `<div class="center"><div class="auth-logo">${ic('file-text')}</div><p style="margin:.4rem 0"><b>Tampilan PDF lebih rapi dan lengkap.</b></p><p class="muted small" style="margin:0">Raport ${esc(s.name)} siklus ${cy.k} akan tersimpan di HP Anda dan langsung terbuka di layar.</p></div>`,
+        foot: `<button class="btn ghost" data-x>Nanti saja</button><button class="btn pri" id="pu">${ic('file-down')} Unduh & lihat PDF</button>` });
+      addEventListener('hashchange', m.close, { once: true });
+      $('#pu', m.el).onclick = e => busy(e.currentTarget, async () => { const buka = await unduh(); m.close(); await buka(); });
+    };
     paint();
   };
   draw();
+  // orang tua: setiap membuka menu Raport, tawarkan versi PDF
+  if (!staf && ajak) setTimeout(() => { if (location.hash.startsWith('#/raport') && !$('.modal-bg')) ajak(); }, 350);
 }
